@@ -1,0 +1,37 @@
+# .NET derleme ciktilari
+bin/
+obj/
+out/
+publish/
+
+# IDE ve editor dosyalari
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.DotSettings.user
+
+# Yerel SQLite veritabani dosyalari (uygulama acilinca migration ile otomatik olusur)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Gizli yapilandirma / ortam dosyalari
+.env
+appsettings.Local.json
+appsettings.*.local.json
+
+# Loglar ve gecici dosyalar
+logs/
+*.log
+TestResults/
+Thumbs.db
+.DS_Store
+
+# Sadece yerel sunum hazirligi icin (GitHub'a gonderilmez)
+_sunum-notlari/
