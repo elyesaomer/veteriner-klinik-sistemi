@@ -1,0 +1,100 @@
+@model VetTakip.ViewModels.ProfileViewModel
+@{
+    ViewData["Title"] = "Profilim";
+}
+
+<div class="row g-4 mt-2">
+    <div class="col-md-5">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body p-4">
+                <h4 class="card-title mb-3">Hesap Bilgileri</h4>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-muted">Ad Soyad</dt>
+                    <dd class="col-sm-8 fw-semibold">@Model.AdSoyad</dd>
+
+                    <dt class="col-sm-4 text-muted">E-posta</dt>
+                    <dd class="col-sm-8">@Model.Email</dd>
+
+                    <dt class="col-sm-4 text-muted">Telefon</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Telefon) ? "Belirtilmedi" : Model.Telefon)</dd>
+
+                    <dt class="col-sm-4 text-muted">Rol</dt>
+                    <dd class="col-sm-8">
+                        @foreach (var rol in Model.Roller)
+                        {
+                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle me-1">@rol</span>
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-body p-4">
+                <h4 class="card-title mb-2">Kişisel MCP Erişim Anahtarı</h4>
+                <p class="text-muted small mb-3">
+                    Claude Desktop, VS Code veya MCP Inspector gibi istemcilerin <strong>yalnızca sizin hesabınız adına</strong>
+                    <code>/mcp</code> ucuna bağlanabilmesi için bu anahtarı kullanın. Veritabanında yalnızca anahtarın SHA-256 özeti saklanır.
+                </p>
+
+                @if (!string.IsNullOrEmpty(Model.YeniUretilenToken))
+                {
+                    <div class="alert alert-warning">
+                        <div class="fw-semibold mb-1">Yeni Anahtarınız (yalnızca bir kez gösterilir):</div>
+                        <div class="input-group">
+                            <input type="text" id="mcpTokenInput" class="form-control font-monospace small" value="@Model.YeniUretilenToken" readonly />
+                            <button type="button" class="btn btn-outline-dark" onclick="kopyalaMcpToken()">Kopyala</button>
+                        </div>
+                        <div class="form-text mt-2">
+                            İstek başlığı: <code>Authorization: Bearer &lt;anahtar&gt;</code>
+                        </div>
+                    </div>
+                }
+
+                @if (Model.McpTokenVarMi)
+                {
+                    <p class="mb-3">
+                        <span class="badge bg-success">Aktif anahtar tanımlı</span>
+                        @if (Model.McpTokenOlusturmaTarihi.HasValue)
+                        {
+                            <span class="text-muted small ms-2">
+                                Oluşturma: @Model.McpTokenOlusturmaTarihi.Value.ToString("dd.MM.yyyy HH:mm")
+                            </span>
+                        }
+                    </p>
+                }
+                else
+                {
+                    <p class="text-muted mb-3">Henüz oluşturulmuş bir MCP anahtarınız yok.</p>
+                }
+
+                <div class="d-flex gap-2">
+                    <form asp-action="GenerateMcpToken" method="post">
+                        <button type="submit" class="btn btn-success">
+                            @(Model.McpTokenVarMi ? "Yeni Anahtar Üret (Eskisini Geçersiz Kılar)" : "MCP Anahtarı Üret")
+                        </button>
+                    </form>
+
+                    @if (Model.McpTokenVarMi)
+                    {
+                        <form asp-action="RevokeMcpToken" method="post">
+                            <button type="submit" class="btn btn-outline-danger">Anahtarı İptal Et</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function kopyalaMcpToken() {
+            const input = document.getElementById("mcpTokenInput");
+            if (!input) return;
+            navigator.clipboard.writeText(input.value);
+        }
+    </script>
+}
