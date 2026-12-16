@@ -1,5 +1,15 @@
+using Microsoft.EntityFrameworkCore;
+using VetTakip.Data;
+
 // Uygulamanin baslangic noktasi: servis kayitlari ve HTTP istek hatti (middleware) burada kurulur.
 var builder = WebApplication.CreateBuilder(args);
+
+// SQLite veritabani baglantisini appsettings.json dosyasindan okuyup EF Core'a kaydeder.
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("appsettings.json içinde DefaultConnection bulunamadı.");
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite(connectionString));
 
 // MVC desenindeki Controller ve View (Razor sayfasi) destegini ekler.
 builder.Services.AddControllersWithViews();
