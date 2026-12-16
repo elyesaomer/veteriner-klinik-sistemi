@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
 using VetTakip.Data;
 using VetTakip.Models;
+using VetTakip.Services;
 
 // Uygulamanin baslangic noktasi: servis kayitlari ve HTTP istek hatti (middleware) burada kurulur.
 var builder = WebApplication.CreateBuilder(args);
@@ -62,6 +63,10 @@ builder.Services.ConfigureApplicationCookie(options =>
         return Task.CompletedTask;
     };
 });
+
+// Ortak is kurallari servisleri (Dependency Injection): MVC, REST API ve MCP ayni servisleri kullanir.
+builder.Services.AddScoped<IRandevuServisi, RandevuServisi>();
+builder.Services.AddScoped<IRaporVeSorguServisi, RaporVeSorguServisi>();
 
 // MVC desenindeki Controller ve View (Razor sayfasi) destegini ekler.
 builder.Services.AddControllersWithViews();
