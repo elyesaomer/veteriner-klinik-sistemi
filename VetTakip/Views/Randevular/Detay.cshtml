@@ -1,0 +1,178 @@
+@model VetTakip.Models.Randevu
+@using System.Security.Claims
+@using VetTakip.Services
+@{
+    ViewData["Title"] = $"Randevu #{Model.Id}";
+    var benimId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    var adminMi = User.IsInRole(Roller.Admin);
+    var ilgiliVetMi = Model.Veteriner?.KullaniciId == benimId;
+    var sahipMi = Model.EvcilHayvan?.SahipId == benimId;
+
+    var durumYonetebilir = adminMi || ilgiliVetMi;
+    var duzenleyebilir = (adminMi && Model.Durum != RandevuDurumu.Tamamlandi && Model.Durum != RandevuDurumu.Reddedildi)
+        || (sahipMi && Model.Durum == RandevuDurumu.Bekliyor);
+    var silebilir = adminMi || (sahipMi && Model.Durum != RandevuDurumu.Tamamlandi);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex align-items-center gap-2">
+        <h2 class="mb-0">Randevu #@Model.Id</h2>
+        <span class="badge fs-6 @GunYardimcisi.DurumRozetSinifi(Model.Durum)">
+            @GunYardimcisi.DurumMetni(Model.Durum)
+        </span>
+    </div>
+    <div class="d-flex gap-2">
+        @if (duzenleyebilir)
+        {
+            <a asp-action="Duzenle" asp-route-id="@Model.Id" class="btn btn-primary">Düzenle</a>
+        }
+        @if (silebilir)
+        {
+            <a asp-action="Sil" asp-route-id="@Model.Id" class="btn btn-outline-danger">Sil</a>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary">Listeye Dön</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body p-4">
+                <h5 class="mb-3">Randevu Bilgileri</h5>
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-muted">Tarih / Saat</dt>
+                    <dd class="col-sm-8 fw-semibold">
+                        @Model.BaslangicZamani.ToString("dd.MM.yyyy HH:mm") – @Model.BitisZamani.ToString("HH:mm")
+                    </dd>
+
+                    <dt class="col-sm-4 text-muted">Evcil Hayvan</dt>
+                    <dd class="col-sm-8">
+                        <a asp-controller="EvcilHayvanlar" asp-action="Detay" asp-route-id="@Model.EvcilHayvanId" class="text-decoration-none fw-semibold">
+                            @Model.EvcilHayvan?.Ad (@Model.EvcilHayvan?.Tur)
+                        </a>
+                    </dd>
+
+                    <dt class="col-sm-4 text-muted">Sahibi</dt>
+                    <dd class="col-sm-8">@Model.EvcilHayvan?.Sahip?.AdSoyad (@Model.EvcilHayvan?.Sahip?.Email)</dd>
+
+                    <dt class="col-sm-4 text-muted">Veteriner Hekim</dt>
+                    <dd class="col-sm-8">@Model.Veteriner?.AdSoyad <span class="text-muted small">(@Model.Veteriner?.UzmanlikAlani)</span></dd>
+
+                    <dt class="col-sm-4 text-muted">Hizmet</dt>
+                    <dd class="col-sm-8">@Model.Hizmet?.Ad</dd>
+
+                    <dt class="col-sm-4 text-muted">Süre / Ücret</dt>
+                    <dd class="col-sm-8">
+                        @Model.SureDakika dakika – <strong>@Model.Ucret.ToString("0.##") TL</strong>
+                        <span class="text-muted small">(randevu anındaki tarife)</span>
+                    </dd>
+
+                    <dt class="col-sm-4 text-muted">Şikâyet / Not</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.SikayetNotu) ? "-" : Model.SikayetNotu)</dd>
+
+                    <dt class="col-sm-4 text-muted">Muayene Notu</dt>
+                    <dd class="col-sm-8">
+                        @if (string.IsNullOrWhiteSpace(Model.MuayeneNotu))
+                        {
+                            <span class="text-muted">Henüz girilmedi.</span>
+                        }
+                        else
+                        {
+                            <div class="p-2 bg-light border rounded small">@Model.MuayeneNotu</div>
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        @if (durumYonetebilir)
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <h5 class="mb-3">Onay ve Muayene İşlemleri</h5>
+
+                    @if (Model.Durum == RandevuDurumu.Bekliyor)
+                    {
+                        <p class="small text-muted">Bu randevu onay bekliyor. Onaylayabilir veya reddedebilirsiniz.</p>
+                        <div class="d-flex gap-2">
+                            <form asp-action="DurumDegistir" method="post">
+                                <input type="hidden" name="id" value="@Model.Id" />
+                                <input type="hidden" name="yeniDurum" value="@RandevuDurumu.Onaylandi" />
+                                <button type="submit" class="btn btn-success">Onayla</button>
+                            </form>
+                            <form asp-action="DurumDegistir" method="post">
+                                <input type="hidden" name="id" value="@Model.Id" />
+                                <input type="hidden" name="yeniDurum" value="@RandevuDurumu.Reddedildi" />
+                                <button type="submit" class="btn btn-outline-danger">Reddet</button>
+                            </form>
+                        </div>
+                    }
+                    else if (Model.Durum == RandevuDurumu.Onaylandi)
+                    {
+                        <form asp-action="DurumDegistir" method="post" class="mb-3">
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="yeniDurum" value="@RandevuDurumu.Tamamlandi" />
+                            <div class="mb-2">
+                                <label for="muayeneNotu" class="form-label small fw-semibold">Muayene Notu</label>
+                                <textarea id="muayeneNotu" name="muayeneNotu" class="form-control" rows="4" maxlength="1000"
+                                          placeholder="Yapılan kontroller, bulgular ve öneriler...">@Model.MuayeneNotu</textarea>
+                            </div>
+                            <button type="submit" class="btn btn-success w-100">Tamamlandı Olarak İşaretle</button>
+                        </form>
+
+                        <form asp-action="DurumDegistir" method="post">
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="yeniDurum" value="@RandevuDurumu.Reddedildi" />
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Randevuyu Reddet / İptal Et</button>
+                        </form>
+                    }
+                    else if (Model.Durum == RandevuDurumu.Tamamlandi)
+                    {
+                        <form asp-action="MuayeneNotuKaydet" method="post">
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <div class="mb-2">
+                                <label for="muayeneNotuGuncelle" class="form-label small fw-semibold">Muayene Notunu Düzenle</label>
+                                <textarea id="muayeneNotuGuncelle" name="muayeneNotu" class="form-control" rows="4" maxlength="1000">@Model.MuayeneNotu</textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Notu Kaydet</button>
+                        </form>
+                    }
+                    else if (Model.Durum == RandevuDurumu.Reddedildi)
+                    {
+                        <p class="small text-muted mb-0">
+                            Bu randevu reddedilmiştir. Saat çakışmalarını önlemek için tekrar onaylanamaz; gerekirse yeni randevu oluşturulmalıdır.
+                        </p>
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="card border-0 shadow-sm">
+                <div class="card-body p-4">
+                    <h5 class="mb-2">Durum Bilgisi</h5>
+                    <p class="small text-muted mb-0">
+                        @if (Model.Durum == RandevuDurumu.Bekliyor)
+                        {
+                            <span>Randevunuz yetkili veteriner hekim veya yönetici onayı beklemektedir. Onaylanana kadar saati düzenleyebilir veya silebilirsiniz.</span>
+                        }
+                        else if (Model.Durum == RandevuDurumu.Onaylandi)
+                        {
+                            <span>Randevunuz onaylandı. Muayene tamamlandığında hekimin muayene notu bu sayfada görünecektir.</span>
+                        }
+                        else if (Model.Durum == RandevuDurumu.Tamamlandi)
+                        {
+                            <span>Randevunuz tamamlandı. Hekiminiz muayene notu eklediyse sol tarafta okuyabilirsiniz.</span>
+                        }
+                        else
+                        {
+                            <span>Randevunuz reddedilmiştir. Dilerseniz başka bir uygun saat için yeni randevu alabilirsiniz.</span>
+                        }
+                    </p>
+                </div>
+            </div>
+        }
+    </div>
+</div>

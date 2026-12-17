@@ -1,0 +1,95 @@
+@model List<VetTakip.Models.Randevu>
+@using System.Security.Claims
+@using VetTakip.Services
+@{
+    var adminMi = User.IsInRole(Roller.Admin);
+    var vetMi = User.IsInRole(Roller.Veteriner);
+    var seciliDurum = ViewBag.SeciliDurum as RandevuDurumu?;
+    ViewData["Title"] = adminMi ? "Tüm Randevular" : vetMi ? "Randevular" : "Randevularım";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="mb-0">@ViewData["Title"]</h2>
+        <p class="text-muted small mb-0">
+            @(adminMi ? "Klinikteki tüm randevular ve onay durumları"
+                : vetMi ? "Size atanan randevular (onay/red ve muayene notu)"
+                : "Evcil hayvanlarınız için aldığınız randevular")
+        </p>
+    </div>
+    <a asp-action="Olustur" class="btn btn-success">+ Yeni Randevu Al</a>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <a asp-action="Index" class="btn btn-sm @(seciliDurum == null ? "btn-dark" : "btn-outline-secondary")">Tümü</a>
+    @foreach (var d in Enum.GetValues<RandevuDurumu>())
+    {
+        <a asp-action="Index" asp-route-durum="@d"
+           class="btn btn-sm @(seciliDurum == d ? "btn-success" : "btn-outline-secondary")">
+            @GunYardimcisi.DurumMetni(d)
+        </a>
+    }
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Tarih / Saat</th>
+                    <th>Evcil Hayvan</th>
+                    @if (adminMi || vetMi)
+                    {
+                        <th>Sahibi</th>
+                    }
+                    <th>Veteriner</th>
+                    <th>Hizmet</th>
+                    <th>Ücret</th>
+                    <th>Durum</th>
+                    <th class="text-end">İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Count == 0)
+                {
+                    <tr>
+                        <td colspan="@(adminMi || vetMi ? 8 : 7)" class="text-center text-muted py-4">
+                            Bu kritere uygun randevu bulunamadı.
+                        </td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var r in Model)
+                    {
+                        <tr>
+                            <td class="text-nowrap">
+                                <div class="fw-semibold">@r.BaslangicZamani.ToString("dd.MM.yyyy")</div>
+                                <div class="small text-muted">@r.BaslangicZamani.ToString("HH:mm") – @r.BitisZamani.ToString("HH:mm")</div>
+                            </td>
+                            <td class="fw-semibold">@r.EvcilHayvan?.Ad</td>
+                            @if (adminMi || vetMi)
+                            {
+                                <td class="small">@r.EvcilHayvan?.Sahip?.AdSoyad</td>
+                            }
+                            <td class="small">@r.Veteriner?.AdSoyad</td>
+                            <td>
+                                <div>@r.Hizmet?.Ad</div>
+                                <div class="small text-muted">@r.SureDakika dk</div>
+                            </td>
+                            <td class="text-nowrap">@r.Ucret.ToString("0.##") TL</td>
+                            <td>
+                                <span class="badge @GunYardimcisi.DurumRozetSinifi(r.Durum)">
+                                    @GunYardimcisi.DurumMetni(r.Durum)
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <a asp-action="Detay" asp-route-id="@r.Id" class="btn btn-sm btn-outline-success">Detay</a>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

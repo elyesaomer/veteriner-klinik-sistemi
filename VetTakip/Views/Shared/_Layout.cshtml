@@ -33,6 +33,11 @@
                             <li class="nav-item">
                                 <a class="nav-link" asp-controller="Asilar" asp-action="Index">Aşı Kayıtları</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Randevular" asp-action="Index">
+                                    @(User.IsInRole(Roller.Admin) || User.IsInRole(Roller.Veteriner) ? "Randevular" : "Randevularım")
+                                </a>
+                            </li>
                         }
                         @if (User.IsInRole(Roller.Admin))
                         {

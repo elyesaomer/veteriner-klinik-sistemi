@@ -1,0 +1,26 @@
+@model VetTakip.Models.Randevu
+@using VetTakip.Services
+@{
+    ViewData["Title"] = $"Randevu #{Model.Id} Sil";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card border-danger-subtle shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="text-danger mb-3">Randevuyu Sil</h3>
+                <p>
+                    <strong>@Model.EvcilHayvan?.Ad</strong> için
+                    <strong>@Model.BaslangicZamani.ToString("dd.MM.yyyy HH:mm")</strong> tarihli
+                    <strong>@Model.Hizmet?.Ad</strong> (@Model.Veteriner?.AdSoyad – @GunYardimcisi.DurumMetni(Model.Durum))
+                    randevusunu silmek istediğinize emin misiniz?
+                </p>
+
+                <form asp-action="Sil" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-danger">Evet, Sil</button>
+                    <a asp-action="Detay" asp-route-id="@Model.Id" class="btn btn-outline-secondary">Vazgeç</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
