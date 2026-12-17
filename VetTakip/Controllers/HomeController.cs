@@ -1,19 +1,43 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using VetTakip.Data;
 using VetTakip.Models;
+using VetTakip.Services;
+using VetTakip.ViewModels;
 
 namespace VetTakip.Controllers;
 
+/// <summary>
+/// Herkese acik ana sayfayi ve genel hata sayfasini yonetir.
+/// </summary>
 public class HomeController : Controller
 {
-    public IActionResult Index()
+    private readonly AppDbContext _db;
+    private readonly IRaporVeSorguServisi _sorguServisi;
+
+    public HomeController(AppDbContext db, IRaporVeSorguServisi sorguServisi)
     {
-        return View();
+        _db = db;
+        _sorguServisi = sorguServisi;
     }
 
-    public IActionResult Privacy()
+    // GET: / -> Klinik bilgilerini, aktif hizmetleri ve hekim kadrosunu gosterir.
+    public async Task<IActionResult> Index()
     {
-        return View();
+        var model = new HomeIndexViewModel
+        {
+            Klinik = await _db.Klinikler.AsNoTracking().FirstOrDefaultAsync(),
+            Hizmetler = await _db.Hizmetler
+                .AsNoTracking()
+                .Where(h => h.AktifMi)
+                .OrderBy(h => h.Ad)
+                .ToListAsync(),
+            // Ortak servis katmani kullanilarak veterinerler, hizmetleri ve musaitlikleri getirilir.
+            Veterinerler = await _sorguServisi.VeterinerleriGetirAsync()
+        };
+
+        return View(model);
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

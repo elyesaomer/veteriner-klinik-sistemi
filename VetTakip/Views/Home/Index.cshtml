@@ -1,26 +1,121 @@
+@model VetTakip.ViewModels.HomeIndexViewModel
 @{
     ViewData["Title"] = "Ana Sayfa";
 }
 
-<div class="p-5 mb-4 bg-white rounded-3 shadow-sm border-0 mt-3">
-    <div class="container-fluid py-2">
-        <h1 class="display-6 fw-bold text-success">VetTakip Veteriner Kliniği</h1>
-        <p class="col-md-9 fs-5 text-muted mt-3">
-            Evcil hayvanlarınızın aşı takibini, muayene geçmişini ve veteriner randevularını tek yerden kolayca yönetin.
-        </p>
+<div class="p-4 p-md-5 mb-4 bg-white rounded-3 shadow-sm border-0 mt-2">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle mb-2">
+                Veteriner Randevu &amp; Hasta Takip
+            </span>
+            <h1 class="display-6 fw-bold text-success">
+                @(Model.Klinik?.Ad ?? "VetTakip Veteriner Kliniği")
+            </h1>
+            <p class="lead text-muted mt-3 mb-4">
+                Evcil hayvanlarınızın aşı takvimini, muayene geçmişini ve veteriner randevularını kolayca yönetin.
+                Üstelik kişisel MCP anahtarınızla yapay zekâ asistanından da sorgulayabilirsiniz.
+            </p>
 
-        @if (User.Identity?.IsAuthenticated == true)
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    @if (User.IsInRole(Roller.Admin))
+                    {
+                        <a asp-controller="Admin" asp-action="Index" class="btn btn-success px-4">Admin Paneli</a>
+                    }
+                    <a asp-controller="Account" asp-action="Profile" class="btn btn-outline-success px-4">Profilim &amp; MCP Anahtarı</a>
+                </div>
+            }
+            else
+            {
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="Account" asp-action="Register" class="btn btn-success px-4">Hemen Üye Ol</a>
+                    <a asp-controller="Account" asp-action="Login" class="btn btn-outline-success px-4">Giriş Yap</a>
+                </div>
+            }
+        </div>
+
+        @if (Model.Klinik != null)
         {
-            <div class="d-flex flex-wrap gap-2 mt-4">
-                <a asp-controller="Account" asp-action="Profile" class="btn btn-success">Profilim ve MCP Anahtarı</a>
-            </div>
-        }
-        else
-        {
-            <div class="d-flex flex-wrap gap-2 mt-4">
-                <a asp-controller="Account" asp-action="Login" class="btn btn-success px-4">Giriş Yap</a>
-                <a asp-controller="Account" asp-action="Register" class="btn btn-outline-success px-4">Üye Ol</a>
+            <div class="col-lg-4">
+                <div class="bg-light rounded-3 p-4 border">
+                    <h5 class="fw-semibold text-success mb-3">Klinik Bilgileri</h5>
+                    <p class="small mb-2"><strong>Çalışma Günleri:</strong><br />@Model.Klinik.CalismaGunleri</p>
+                    <p class="small mb-2">
+                        <strong>Çalışma Saatleri:</strong><br />
+                        @Model.Klinik.AcilisSaati.ToString(@"hh\:mm") – @Model.Klinik.KapanisSaati.ToString(@"hh\:mm")
+                    </p>
+                    <p class="small mb-2"><strong>Telefon:</strong><br />@Model.Klinik.Telefon</p>
+                    <p class="small mb-0"><strong>Adres:</strong><br />@Model.Klinik.Adres</p>
+                </div>
             </div>
         }
     </div>
 </div>
+
+<section class="mb-5">
+    <h2 class="h4 fw-bold mb-3">Sunduğumuz Hizmetler</h2>
+    <div class="row g-3">
+        @foreach (var hizmet in Model.Hizmetler)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h5 class="card-title mb-0">@hizmet.Ad</h5>
+                            <span class="badge bg-success fs-6">@hizmet.Ucret.ToString("0.##") TL</span>
+                        </div>
+                        <p class="text-muted small mb-2">Süre: <strong>@hizmet.SureDakika dakika</strong></p>
+                        @if (!string.IsNullOrWhiteSpace(hizmet.Aciklama))
+                        {
+                            <p class="card-text small text-secondary mb-0">@hizmet.Aciklama</p>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+<section class="mb-4">
+    <h2 class="h4 fw-bold mb-3">Veteriner Hekimlerimiz</h2>
+    <div class="row g-3">
+        @foreach (var vet in Model.Veterinerler)
+        {
+            <div class="col-md-4">
+                <div class="card h-100 border-0 shadow-sm">
+                    <div class="card-body">
+                        <h5 class="card-title mb-1">@vet.AdSoyad</h5>
+                        <p class="text-success small fw-semibold mb-2">@vet.UzmanlikAlani</p>
+                        @if (!string.IsNullOrWhiteSpace(vet.Biyografi))
+                        {
+                            <p class="small text-muted mb-3">@vet.Biyografi</p>
+                        }
+
+                        <div class="mb-2">
+                            <div class="small fw-semibold mb-1">Verdiği Hizmetler:</div>
+                            @foreach (var h in vet.Hizmetler)
+                            {
+                                <span class="badge bg-light text-dark border me-1 mb-1">@h</span>
+                            }
+                        </div>
+
+                        @if (vet.Musaitlikler.Count > 0)
+                        {
+                            <div class="mt-2">
+                                <div class="small fw-semibold mb-1">Çalışma Saatleri:</div>
+                                <ul class="list-unstyled small text-muted mb-0">
+                                    @foreach (var m in vet.Musaitlikler)
+                                    {
+                                        <li>@m.GunAdi: @m.BaslangicSaati – @m.BitisSaati</li>
+                                    }
+                                </ul>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</section>

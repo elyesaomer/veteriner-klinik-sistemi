@@ -1,0 +1,29 @@
+@model VetTakip.Models.Hizmet
+@{
+    ViewData["Title"] = "Hizmet Sil";
+    int randevuSayisi = ViewBag.RandevuSayisi ?? 0;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card border-danger-subtle shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="text-danger mb-3">Hizmeti Sil</h3>
+                <p><strong>@Model.Ad</strong> (@Model.SureDakika dk, @Model.Ucret.ToString("0.##") TL) hizmetini silmek istediğinize emin misiniz?</p>
+
+                @if (randevuSayisi > 0)
+                {
+                    <div class="alert alert-warning small">
+                        Bu hizmete bağlı <strong>@randevuSayisi adet randevu</strong> bulunduğu için geçmiş kayıtları korumak adına silinemez.
+                        Bunun yerine düzenleyip <strong>pasif</strong> yapabilirsiniz.
+                    </div>
+                }
+
+                <form asp-action="HizmetSil" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-danger" disabled="@(randevuSayisi > 0)">Evet, Sil</button>
+                    <a asp-action="Hizmetler" class="btn btn-outline-secondary">Vazgeç</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

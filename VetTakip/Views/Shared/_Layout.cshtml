@@ -23,14 +23,31 @@
                         <li class="nav-item">
                             <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a>
                         </li>
+                        @if (User.IsInRole(Roller.Admin))
+                        {
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    Admin Paneli
+                                </a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-controller="Admin" asp-action="Index">Özet Panel</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Admin" asp-action="KlinikDuzenle">Klinik Bilgileri</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Admin" asp-action="Hizmetler">Hizmetler</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Admin" asp-action="Veterinerler">Veterinerler</a></li>
+                                </ul>
+                            </li>
+                        }
                     </ul>
 
                     <ul class="navbar-nav align-items-lg-center gap-lg-2">
                         @if (User.Identity?.IsAuthenticated == true)
                         {
+                            var rolEtiketi = User.IsInRole(Roller.Admin) ? "Admin"
+                                : User.IsInRole(Roller.Veteriner) ? "Veteriner" : "Üye";
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Account" asp-action="Profile">
-                                    @User.Identity.Name
+                                <a class="nav-link d-flex align-items-center gap-2" asp-controller="Account" asp-action="Profile">
+                                    <span>@User.Identity.Name</span>
+                                    <span class="badge bg-light text-success">@rolEtiketi</span>
                                 </a>
                             </li>
                             <li class="nav-item">

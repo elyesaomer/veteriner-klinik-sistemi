@@ -1,0 +1,72 @@
+@model VetTakip.Models.Veteriner
+@using VetTakip.Services
+@{
+    ViewData["Title"] = "Veteriner Detayı";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <h3 class="mb-0">@Model.AdSoyad</h3>
+                        <div class="text-success small fw-semibold">@Model.UzmanlikAlani</div>
+                    </div>
+                    <span class="badge @(Model.AktifMi ? "bg-success" : "bg-secondary")">
+                        @(Model.AktifMi ? "Aktif" : "Pasif")
+                    </span>
+                </div>
+
+                <dl class="row">
+                    <dt class="col-sm-4 text-muted">Bağlı Giriş Hesabı</dt>
+                    <dd class="col-sm-8">@(Model.Kullanici?.Email ?? "Yok")</dd>
+
+                    <dt class="col-sm-4 text-muted">Telefon</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Telefon) ? "-" : Model.Telefon)</dd>
+
+                    <dt class="col-sm-4 text-muted">Kısa Bilgi</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Biyografi) ? "-" : Model.Biyografi)</dd>
+
+                    <dt class="col-sm-4 text-muted">Verebildiği Hizmetler</dt>
+                    <dd class="col-sm-8">
+                        @if (Model.VeterinerHizmetler.Count == 0)
+                        {
+                            <span class="text-muted">Atanmamış.</span>
+                        }
+                        else
+                        {
+                            @foreach (var vh in Model.VeterinerHizmetler.OrderBy(x => x.Hizmet?.Ad))
+                            {
+                                <span class="badge bg-light text-dark border me-1">@vh.Hizmet?.Ad</span>
+                            }
+                        }
+                    </dd>
+
+                    <dt class="col-sm-4 text-muted">Müsaitlik Saatleri</dt>
+                    <dd class="col-sm-8">
+                        @if (Model.Musaitlikler.Count == 0)
+                        {
+                            <span class="text-muted">Henüz saat tanımlanmamış.</span>
+                        }
+                        else
+                        {
+                            <ul class="list-unstyled mb-0">
+                                @foreach (var m in Model.Musaitlikler.OrderBy(x => GunYardimcisi.GunSirasi(x.Gun)).ThenBy(x => x.BaslangicSaati))
+                                {
+                                    <li><strong>@GunYardimcisi.TurkceGunAdi(m.Gun):</strong> @m.BaslangicSaati.ToString(@"hh\:mm") – @m.BitisSaati.ToString(@"hh\:mm")</li>
+                                }
+                            </ul>
+                        }
+                    </dd>
+                </dl>
+
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                    <a asp-action="VeterinerDuzenle" asp-route-id="@Model.Id" class="btn btn-primary">Düzenle</a>
+                    <a asp-action="Musaitlikler" asp-route-veterinerId="@Model.Id" class="btn btn-success">Müsaitlikleri Yönet</a>
+                    <a asp-action="Veterinerler" class="btn btn-outline-secondary">Listeye Dön</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
