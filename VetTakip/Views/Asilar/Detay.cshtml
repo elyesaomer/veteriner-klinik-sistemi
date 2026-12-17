@@ -1,0 +1,59 @@
+@model VetTakip.Models.AsiKaydi
+@{
+    ViewData["Title"] = "Aşı Kaydı Detayı";
+    var bugun = DateTime.Today;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="mb-3">@Model.AsiAdi</h3>
+                <dl class="row">
+                    <dt class="col-sm-4 text-muted">Evcil Hayvan</dt>
+                    <dd class="col-sm-8 fw-semibold">
+                        <a asp-controller="EvcilHayvanlar" asp-action="Detay" asp-route-id="@Model.EvcilHayvanId" class="text-decoration-none">
+                            @Model.EvcilHayvan?.Ad (@Model.EvcilHayvan?.Tur)
+                        </a>
+                    </dd>
+
+                    <dt class="col-sm-4 text-muted">Sahibi</dt>
+                    <dd class="col-sm-8">@Model.EvcilHayvan?.Sahip?.AdSoyad</dd>
+
+                    <dt class="col-sm-4 text-muted">Yapıldığı Tarih</dt>
+                    <dd class="col-sm-8">@Model.YapildigiTarih.ToString("dd.MM.yyyy")</dd>
+
+                    <dt class="col-sm-4 text-muted">Bir Sonraki Doz</dt>
+                    <dd class="col-sm-8">
+                        @if (!Model.SonrakiDozTarihi.HasValue)
+                        {
+                            <span class="text-muted">Belirtilmedi</span>
+                        }
+                        else
+                        {
+                            var tarih = Model.SonrakiDozTarihi.Value.Date;
+                            <span>@tarih.ToString("dd.MM.yyyy")</span>
+                            if (tarih < bugun)
+                            {
+                                <span class="badge bg-danger ms-1">Gecikti</span>
+                            }
+                            else if (tarih <= bugun.AddDays(30))
+                            {
+                                <span class="badge bg-warning text-dark ms-1">Yaklaşıyor</span>
+                            }
+                        }
+                    </dd>
+
+                    <dt class="col-sm-4 text-muted">Not</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Not) ? "-" : Model.Not)</dd>
+                </dl>
+
+                <div class="d-flex gap-2 mt-3">
+                    <a asp-action="Duzenle" asp-route-id="@Model.Id" class="btn btn-primary">Düzenle</a>
+                    <a asp-action="Sil" asp-route-id="@Model.Id" class="btn btn-outline-danger">Sil</a>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Listeye Dön</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

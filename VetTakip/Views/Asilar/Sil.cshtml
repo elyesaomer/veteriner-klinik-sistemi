@@ -1,0 +1,23 @@
+@model VetTakip.Models.AsiKaydi
+@{
+    ViewData["Title"] = "Aşı Kaydı Sil";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card border-danger-subtle shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="text-danger mb-3">Aşı Kaydını Sil</h3>
+                <p>
+                    <strong>@Model.EvcilHayvan?.Ad</strong> için
+                    <strong>@Model.AsiAdi</strong> (@Model.YapildigiTarih.ToString("dd.MM.yyyy")) kaydını silmek istediğinize emin misiniz?
+                </p>
+
+                <form asp-action="Sil" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-danger">Evet, Sil</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
