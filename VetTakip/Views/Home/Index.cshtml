@@ -20,11 +20,14 @@
             @if (User.Identity?.IsAuthenticated == true)
             {
                 <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="EvcilHayvanlar" asp-action="Index" class="btn btn-success px-4">
+                        @(User.IsInRole(Roller.Admin) || User.IsInRole(Roller.Veteriner) ? "Evcil Hayvanlar" : "Evcil Hayvanlarım")
+                    </a>
                     @if (User.IsInRole(Roller.Admin))
                     {
-                        <a asp-controller="Admin" asp-action="Index" class="btn btn-success px-4">Admin Paneli</a>
+                        <a asp-controller="Admin" asp-action="Index" class="btn btn-outline-success px-4">Admin Paneli</a>
                     }
-                    <a asp-controller="Account" asp-action="Profile" class="btn btn-outline-success px-4">Profilim &amp; MCP Anahtarı</a>
+                    <a asp-controller="Account" asp-action="Profile" class="btn btn-outline-secondary px-4">Profilim &amp; MCP Anahtarı</a>
                 </div>
             }
             else

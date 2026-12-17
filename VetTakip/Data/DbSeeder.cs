@@ -49,7 +49,7 @@ public static class DbSeeder
             {
                 Ad = "VetTakip Veteriner Kliniği",
                 Adres = "Kemalpaşa Mah. Üniversite Cad. No: 42, Serdivan / Sakarya",
-                Telefon = "0264 555 01 23",
+                Telefon = "0264 484 99 21",
                 CalismaGunleri = "Pazartesi - Cumartesi",
                 AcilisSaati = new TimeSpan(9, 0, 0),
                 KapanisSaati = new TimeSpan(18, 0, 0)
@@ -105,51 +105,51 @@ public static class DbSeeder
         {
             var hizmetler = await db.Hizmetler.ToDictionaryAsync(h => h.Ad);
 
-            var vetUser1 = await KullaniciOlusturVeyaGetirAsync(userManager, "zeynep@vettakip.com", "Dr. Zeynep Aydın", demoSifre, Roller.Veteriner);
-            var vetUser2 = await KullaniciOlusturVeyaGetirAsync(userManager, "kerem@vettakip.com", "Dr. Kerem Yılmaz", demoSifre, Roller.Veteriner);
-            var vetUser3 = await KullaniciOlusturVeyaGetirAsync(userManager, "elif@vettakip.com", "Dr. Elif Demir", demoSifre, Roller.Veteriner);
+            var vetUser1 = await KullaniciOlusturVeyaGetirAsync(userManager, "elif@vettakip.com", "Elif Çelik", demoSifre, Roller.Veteriner);
+            var vetUser2 = await KullaniciOlusturVeyaGetirAsync(userManager, "burak@vettakip.com", "Burak Aksoy", demoSifre, Roller.Veteriner);
+            var vetUser3 = await KullaniciOlusturVeyaGetirAsync(userManager, "yasin@vettakip.com", "Yasin Çevik", demoSifre, Roller.Veteriner);
 
-            var zeynep = new Veteriner
+            var elif = new Veteriner
             {
-                AdSoyad = "Dr. Zeynep Aydın",
+                AdSoyad = "Elif Çelik",
                 UzmanlikAlani = "Küçük Hayvan ve İç Hastalıkları",
                 Telefon = "0532 100 10 01",
                 Biyografi = "Kedi ve köpeklerde koruyucu hekimlik, iç hastalıkları ve aşı takibi alanında 8 yıl deneyimli.",
                 KullaniciId = vetUser1.Id
             };
-            var kerem = new Veteriner
+            var burak = new Veteriner
             {
-                AdSoyad = "Dr. Kerem Yılmaz",
+                AdSoyad = "Burak Aksoy",
                 UzmanlikAlani = "Cerrahi",
                 Telefon = "0532 100 10 02",
                 Biyografi = "Yumuşak doku cerrahisi, kısırlaştırma ve diş sağlığı uygulamalarında uzman.",
                 KullaniciId = vetUser2.Id
             };
-            var elif = new Veteriner
+            var yasin = new Veteriner
             {
-                AdSoyad = "Dr. Elif Demir",
+                AdSoyad = "Yasin Çevik",
                 UzmanlikAlani = "Dermatoloji ve Egzotik Hayvan",
                 Telefon = "0532 100 10 03",
                 Biyografi = "Deri hastalıkları, tüy bakımı, kuş ve küçük egzotik evcil hayvan tedavisinde uzman.",
                 KullaniciId = vetUser3.Id
             };
 
-            db.Veterinerler.AddRange(zeynep, kerem, elif);
+            db.Veterinerler.AddRange(elif, burak, yasin);
             await db.SaveChangesAsync();
 
             // Hekim - Hizmet (N-N) eslesmeleri
             db.VeterinerHizmetler.AddRange(
-                new VeterinerHizmet { VeterinerId = zeynep.Id, HizmetId = hizmetler["Genel Muayene"].Id },
-                new VeterinerHizmet { VeterinerId = zeynep.Id, HizmetId = hizmetler["Aşı Uygulaması"].Id },
-                new VeterinerHizmet { VeterinerId = zeynep.Id, HizmetId = hizmetler["Diş Temizliği"].Id },
-
-                new VeterinerHizmet { VeterinerId = kerem.Id, HizmetId = hizmetler["Genel Muayene"].Id },
-                new VeterinerHizmet { VeterinerId = kerem.Id, HizmetId = hizmetler["Kısırlaştırma"].Id },
-                new VeterinerHizmet { VeterinerId = kerem.Id, HizmetId = hizmetler["Diş Temizliği"].Id },
-
                 new VeterinerHizmet { VeterinerId = elif.Id, HizmetId = hizmetler["Genel Muayene"].Id },
                 new VeterinerHizmet { VeterinerId = elif.Id, HizmetId = hizmetler["Aşı Uygulaması"].Id },
-                new VeterinerHizmet { VeterinerId = elif.Id, HizmetId = hizmetler["Tıraş ve Bakım"].Id }
+                new VeterinerHizmet { VeterinerId = elif.Id, HizmetId = hizmetler["Diş Temizliği"].Id },
+
+                new VeterinerHizmet { VeterinerId = burak.Id, HizmetId = hizmetler["Genel Muayene"].Id },
+                new VeterinerHizmet { VeterinerId = burak.Id, HizmetId = hizmetler["Kısırlaştırma"].Id },
+                new VeterinerHizmet { VeterinerId = burak.Id, HizmetId = hizmetler["Diş Temizliği"].Id },
+
+                new VeterinerHizmet { VeterinerId = yasin.Id, HizmetId = hizmetler["Genel Muayene"].Id },
+                new VeterinerHizmet { VeterinerId = yasin.Id, HizmetId = hizmetler["Aşı Uygulaması"].Id },
+                new VeterinerHizmet { VeterinerId = yasin.Id, HizmetId = hizmetler["Tıraş ve Bakım"].Id }
             );
 
             // Hekim haftalik musaitlik saatleri
@@ -157,7 +157,7 @@ public static class DbSeeder
             {
                 db.VeterinerMusaitlikler.Add(new VeterinerMusaitlik
                 {
-                    VeterinerId = zeynep.Id,
+                    VeterinerId = elif.Id,
                     Gun = gun,
                     BaslangicSaati = new TimeSpan(9, 0, 0),
                     BitisSaati = new TimeSpan(17, 0, 0)
@@ -168,7 +168,7 @@ public static class DbSeeder
             {
                 db.VeterinerMusaitlikler.Add(new VeterinerMusaitlik
                 {
-                    VeterinerId = kerem.Id,
+                    VeterinerId = burak.Id,
                     Gun = gun,
                     BaslangicSaati = new TimeSpan(10, 0, 0),
                     BitisSaati = new TimeSpan(18, 0, 0)
@@ -176,7 +176,7 @@ public static class DbSeeder
             }
             db.VeterinerMusaitlikler.Add(new VeterinerMusaitlik
             {
-                VeterinerId = kerem.Id,
+                VeterinerId = burak.Id,
                 Gun = DayOfWeek.Saturday,
                 BaslangicSaati = new TimeSpan(9, 0, 0),
                 BitisSaati = new TimeSpan(14, 0, 0)
@@ -186,7 +186,7 @@ public static class DbSeeder
             {
                 db.VeterinerMusaitlikler.Add(new VeterinerMusaitlik
                 {
-                    VeterinerId = elif.Id,
+                    VeterinerId = yasin.Id,
                     Gun = gun,
                     BaslangicSaati = new TimeSpan(9, 0, 0),
                     BitisSaati = new TimeSpan(17, 0, 0)
@@ -279,20 +279,20 @@ public static class DbSeeder
             var karabas = await db.EvcilHayvanlar.FirstAsync(e => e.Ad == "Karabaş");
             var mavis = await db.EvcilHayvanlar.FirstAsync(e => e.Ad == "Maviş");
 
-            var zeynep = await db.Veterinerler.FirstAsync(v => v.AdSoyad == "Dr. Zeynep Aydın");
-            var elif = await db.Veterinerler.FirstAsync(v => v.AdSoyad == "Dr. Elif Demir");
+            var elif = await db.Veterinerler.FirstAsync(v => v.AdSoyad == "Elif Çelik");
+            var yasin = await db.Veterinerler.FirstAsync(v => v.AdSoyad == "Yasin Çevik");
 
             var muayene = await db.Hizmetler.FirstAsync(h => h.Ad == "Genel Muayene");
             var disTemizligi = await db.Hizmetler.FirstAsync(h => h.Ad == "Diş Temizliği");
 
-            var zeynepIleriGun = SonrakiUygunGun(DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday);
-            var elifIleriGun = SonrakiUygunGun(DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Saturday);
+            var elifIleriGun = SonrakiUygunGun(DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday);
+            var yasinIleriGun = SonrakiUygunGun(DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Saturday);
 
             db.Randevular.AddRange(
                 new Randevu
                 {
                     EvcilHayvanId = pamuk.Id,
-                    VeterinerId = zeynep.Id,
+                    VeterinerId = elif.Id,
                     HizmetId = muayene.Id,
                     BaslangicZamani = DateTime.Today.AddDays(-5).AddHours(10),
                     SureDakika = muayene.SureDakika,
@@ -304,9 +304,9 @@ public static class DbSeeder
                 new Randevu
                 {
                     EvcilHayvanId = karabas.Id,
-                    VeterinerId = zeynep.Id,
+                    VeterinerId = elif.Id,
                     HizmetId = disTemizligi.Id,
-                    BaslangicZamani = zeynepIleriGun.AddHours(11),
+                    BaslangicZamani = elifIleriGun.AddHours(11),
                     SureDakika = disTemizligi.SureDakika,
                     Ucret = disTemizligi.Ucret,
                     Durum = RandevuDurumu.Onaylandi,
@@ -315,9 +315,9 @@ public static class DbSeeder
                 new Randevu
                 {
                     EvcilHayvanId = mavis.Id,
-                    VeterinerId = elif.Id,
+                    VeterinerId = yasin.Id,
                     HizmetId = muayene.Id,
-                    BaslangicZamani = elifIleriGun.AddHours(14),
+                    BaslangicZamani = yasinIleriGun.AddHours(14),
                     SureDakika = muayene.SureDakika,
                     Ucret = muayene.Ucret,
                     Durum = RandevuDurumu.Bekliyor,

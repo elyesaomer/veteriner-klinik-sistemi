@@ -1,0 +1,129 @@
+@model VetTakip.Models.EvcilHayvan
+@using System.Security.Claims
+@using VetTakip.Services
+@{
+    ViewData["Title"] = $"{Model.Ad} – Detay";
+    var duzenleyebilir = User.IsInRole(Roller.Admin) || Model.SahipId == User.FindFirstValue(ClaimTypes.NameIdentifier);
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="mb-0">@Model.Ad</h2>
+        <p class="text-muted small mb-0">@Model.Tur / @Model.Irk</p>
+    </div>
+    <div class="d-flex gap-2">
+        @if (duzenleyebilir)
+        {
+            <a asp-action="Duzenle" asp-route-id="@Model.Id" class="btn btn-primary">Düzenle</a>
+            <a asp-action="Sil" asp-route-id="@Model.Id" class="btn btn-outline-danger">Sil</a>
+        }
+        <a asp-action="Index" class="btn btn-outline-secondary">Listeye Dön</a>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-6 col-md-3">
+                <div class="text-muted small">Tür</div>
+                <div class="fw-semibold">@Model.Tur</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="text-muted small">Irk</div>
+                <div class="fw-semibold">@Model.Irk</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="text-muted small">Doğum Tarihi</div>
+                <div class="fw-semibold">@Model.DogumTarihi.ToString("dd.MM.yyyy")</div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="text-muted small">Kilo</div>
+                <div class="fw-semibold">@Model.Kilo.ToString("0.##") kg</div>
+            </div>
+            <div class="col-12">
+                <div class="text-muted small">Sahibi</div>
+                <div class="fw-semibold">@Model.Sahip?.AdSoyad (@Model.Sahip?.Email)</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0">Aşı Geçmişi (@Model.AsiKayitlari.Count)</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Aşı Adı</th>
+                            <th>Yapıldığı Tarih</th>
+                            <th>Sonraki Doz</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.AsiKayitlari.Count == 0)
+                        {
+                            <tr><td colspan="3" class="text-center text-muted py-3">Henüz aşı kaydı yok.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var a in Model.AsiKayitlari.OrderByDescending(x => x.YapildigiTarih))
+                            {
+                                <tr>
+                                    <td class="fw-semibold">@a.AsiAdi</td>
+                                    <td>@a.YapildigiTarih.ToString("dd.MM.yyyy")</td>
+                                    <td>@(a.SonrakiDozTarihi.HasValue ? a.SonrakiDozTarihi.Value.ToString("dd.MM.yyyy") : "-")</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0">Randevu Geçmişi (@Model.Randevular.Count)</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Tarih</th>
+                            <th>Hizmet</th>
+                            <th>Hekim</th>
+                            <th>Durum</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Randevular.Count == 0)
+                        {
+                            <tr><td colspan="4" class="text-center text-muted py-3">Henüz randevu kaydı yok.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var r in Model.Randevular.OrderByDescending(x => x.BaslangicZamani))
+                            {
+                                <tr>
+                                    <td>@r.BaslangicZamani.ToString("dd.MM.yyyy HH:mm")</td>
+                                    <td>@r.Hizmet?.Ad</td>
+                                    <td class="small">@r.Veteriner?.AdSoyad</td>
+                                    <td>
+                                        <span class="badge @GunYardimcisi.DurumRozetSinifi(r.Durum)">
+                                            @GunYardimcisi.DurumMetni(r.Durum)
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

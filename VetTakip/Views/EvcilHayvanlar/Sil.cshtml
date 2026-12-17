@@ -1,0 +1,29 @@
+@model VetTakip.Models.EvcilHayvan
+@{
+    ViewData["Title"] = "Evcil Hayvan Sil";
+    int asiSayisi = ViewBag.AsiSayisi ?? 0;
+    int randevuSayisi = ViewBag.RandevuSayisi ?? 0;
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="card border-danger-subtle shadow-sm">
+            <div class="card-body p-4">
+                <h3 class="text-danger mb-3">Evcil Hayvanı Sil</h3>
+                <p><strong>@Model.Ad</strong> (@Model.Tur / @Model.Irk) kaydını silmek istediğinize emin misiniz?</p>
+
+                @if (asiSayisi > 0 || randevuSayisi > 0)
+                {
+                    <div class="alert alert-warning small">
+                        Bu kayıt silindiğinde hayvana ait <strong>@asiSayisi aşı kaydı</strong> ve <strong>@randevuSayisi randevu</strong> da birlikte silinecektir.
+                    </div>
+                }
+
+                <form asp-action="Sil" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-danger">Evet, Sil</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
