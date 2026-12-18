@@ -86,6 +86,25 @@ public class RandevularController : Controller
     [HttpGet]
     public async Task<IActionResult> UygunSaatler(int hizmetId, DateTime tarih, int? haricRandevuId = null)
     {
+        // IDOR kontrolu: Baska bir uyenin randevusunu haric tutarak saatini ogrenmeye calismayi engelle.
+        if (haricRandevuId.HasValue)
+        {
+            var sahipId = await _db.Randevular
+                .AsNoTracking()
+                .Where(r => r.Id == haricRandevuId.Value)
+                .Select(r => r.EvcilHayvan!.SahipId)
+                .FirstOrDefaultAsync();
+
+            if (sahipId == null)
+            {
+                haricRandevuId = null;
+            }
+            else if (!AdminMi && sahipId != KullaniciId)
+            {
+                return Forbid();
+            }
+        }
+
         var saatler = await _randevuServisi.UygunSaatleriGetirAsync(hizmetId, tarih, haricRandevuId);
         return Json(saatler);
     }
@@ -121,6 +140,11 @@ public class RandevularController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Olustur(RandevuFormViewModel model)
     {
+        if (model.Saat < TimeSpan.Zero || model.Saat >= TimeSpan.FromHours(24))
+        {
+            ModelState.AddModelError(nameof(model.Saat), "Saat 00:00 ile 23:59 arasında olmalıdır.");
+        }
+
         if (!ModelState.IsValid)
         {
             await SecenekleriDoldurAsync(model);
@@ -194,6 +218,11 @@ public class RandevularController : Controller
     {
         if (id != model.Id) return BadRequest();
 
+        if (model.Saat < TimeSpan.Zero || model.Saat >= TimeSpan.FromHours(24))
+        {
+            ModelState.AddModelError(nameof(model.Saat), "Saat 00:00 ile 23:59 arasında olmalıdır.");
+        }
+
         if (!ModelState.IsValid)
         {
             await SecenekleriDoldurAsync(model);
@@ -227,13 +256,14 @@ public class RandevularController : Controller
     }
 
     // POST: /Randevular/DurumDegistir -> Onayla, Reddet veya Tamamlandi yap (sadece Admin veya ilgili veteriner).
+    [Authorize(Roles = $"{Roller.Admin},{Roller.Veteriner}")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DurumDegistir(int id, RandevuDurumu yeniDurum, string? muayeneNotu = null)
     {
         if (string.IsNullOrEmpty(KullaniciId)) return Challenge();
 
-        var sonuc = await _randevuServisi.DurumDegistirAsync(id, yeniDurum, muayeneNotu, KullaniciId, AdminMi);
+        var sonuc = await _randevuServisi.DurumDegistirAsync(id, yeniDurum, muayeneNotu, KullaniciId, AdminMi, VeterinerMi);
         if (sonuc.HttpDurumKodu == StatusCodes.Status404NotFound) return NotFound();
         if (sonuc.HttpDurumKodu == StatusCodes.Status403Forbidden) return Forbid();
 
@@ -242,13 +272,14 @@ public class RandevularController : Controller
     }
 
     // POST: /Randevular/MuayeneNotuKaydet -> Tamamlanmis randevunun muayene notunu gunceller.
+    [Authorize(Roles = $"{Roller.Admin},{Roller.Veteriner}")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> MuayeneNotuKaydet(int id, string? muayeneNotu)
     {
         if (string.IsNullOrEmpty(KullaniciId)) return Challenge();
 
-        var sonuc = await _randevuServisi.MuayeneNotuKaydetAsync(id, muayeneNotu, KullaniciId, AdminMi);
+        var sonuc = await _randevuServisi.MuayeneNotuKaydetAsync(id, muayeneNotu, KullaniciId, AdminMi, VeterinerMi);
         if (sonuc.HttpDurumKodu == StatusCodes.Status404NotFound) return NotFound();
         if (sonuc.HttpDurumKodu == StatusCodes.Status403Forbidden) return Forbid();
 
@@ -265,9 +296,9 @@ public class RandevularController : Controller
 
         if (!AdminMi && randevu.EvcilHayvan?.SahipId != KullaniciId) return Forbid();
 
-        if (!AdminMi && randevu.Durum == RandevuDurumu.Tamamlandi)
+        if (!AdminMi && randevu.Durum != RandevuDurumu.Bekliyor)
         {
-            TempData["Hata"] = "Tamamlanmış randevular silinemez.";
+            TempData["Hata"] = "Yalnızca 'Bekliyor' durumundaki randevularınızı silebilirsiniz.";
             return RedirectToAction(nameof(Detay), new { id });
         }
 

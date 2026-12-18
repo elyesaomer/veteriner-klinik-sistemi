@@ -3,6 +3,8 @@
     ViewData["Title"] = "Evcil Hayvan Sil";
     int asiSayisi = ViewBag.AsiSayisi ?? 0;
     int randevuSayisi = ViewBag.RandevuSayisi ?? 0;
+    int korumaliSayisi = ViewBag.KorumaliRandevuSayisi ?? 0;
+    bool engelli = !User.IsInRole(Roller.Admin) && korumaliSayisi > 0;
 }
 
 <div class="row justify-content-center">
@@ -12,7 +14,13 @@
                 <h3 class="text-danger mb-3">Evcil Hayvanı Sil</h3>
                 <p><strong>@Model.Ad</strong> (@Model.Tur / @Model.Irk) kaydını silmek istediğinize emin misiniz?</p>
 
-                @if (asiSayisi > 0 || randevuSayisi > 0)
+                @if (engelli)
+                {
+                    <div class="alert alert-danger small">
+                        Bu hayvana ait <strong>@korumaliSayisi adet onaylanmış veya tamamlanmış randevu</strong> bulunduğu için kayıt silinemez.
+                    </div>
+                }
+                else if (asiSayisi > 0 || randevuSayisi > 0)
                 {
                     <div class="alert alert-warning small">
                         Bu kayıt silindiğinde hayvana ait <strong>@asiSayisi aşı kaydı</strong> ve <strong>@randevuSayisi randevu</strong> da birlikte silinecektir.
@@ -20,7 +28,7 @@
                 }
 
                 <form asp-action="Sil" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-3">
-                    <button type="submit" class="btn btn-danger">Evet, Sil</button>
+                    <button type="submit" class="btn btn-danger" disabled="@engelli">Evet, Sil</button>
                     <a asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
                 </form>
             </div>

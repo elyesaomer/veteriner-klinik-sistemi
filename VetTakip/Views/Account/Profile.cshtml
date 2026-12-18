@@ -22,7 +22,8 @@
                     <dd class="col-sm-8">
                         @foreach (var rol in Model.Roller)
                         {
-                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle me-1">@rol</span>
+                            var rolAdi = rol == Roller.Uye ? "Üye" : rol;
+                            <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle me-1">@rolAdi</span>
                         }
                     </dd>
                 </dl>
@@ -36,7 +37,8 @@
                 <h4 class="card-title mb-2">Kişisel MCP Erişim Anahtarı</h4>
                 <p class="text-muted small mb-3">
                     Claude Desktop, VS Code veya MCP Inspector gibi istemcilerin <strong>yalnızca sizin hesabınız adına</strong>
-                    <code>/mcp</code> ucuna bağlanabilmesi için bu anahtarı kullanın. Veritabanında yalnızca anahtarın SHA-256 özeti saklanır.
+                    <code>@($"{Context.Request.Scheme}://{Context.Request.Host}/mcp")</code> ucuna bağlanabilmesi için bu anahtarı kullanın.
+                    Veritabanında yalnızca anahtarın SHA-256 özeti saklanır.
                 </p>
 
                 @if (!string.IsNullOrEmpty(Model.YeniUretilenToken))
@@ -45,7 +47,7 @@
                         <div class="fw-semibold mb-1">Yeni Anahtarınız (yalnızca bir kez gösterilir):</div>
                         <div class="input-group">
                             <input type="text" id="mcpTokenInput" class="form-control font-monospace small" value="@Model.YeniUretilenToken" readonly />
-                            <button type="button" class="btn btn-outline-dark" onclick="kopyalaMcpToken()">Kopyala</button>
+                            <button type="button" id="btnKopyalaMcp" class="btn btn-outline-dark" onclick="kopyalaMcpToken()">Kopyala</button>
                         </div>
                         <div class="form-text mt-2">
                             İstek başlığı: <code>Authorization: Bearer &lt;anahtar&gt;</code>
@@ -79,7 +81,7 @@
 
                     @if (Model.McpTokenVarMi)
                     {
-                        <form asp-action="RevokeMcpToken" method="post">
+                        <form asp-action="RevokeMcpToken" method="post" onsubmit="return confirm('MCP erişim anahtarınızı iptal etmek istediğinize emin misiniz?');">
                             <button type="submit" class="btn btn-outline-danger">Anahtarı İptal Et</button>
                         </form>
                     }
@@ -93,8 +95,24 @@
     <script>
         function kopyalaMcpToken() {
             const input = document.getElementById("mcpTokenInput");
+            const btn = document.getElementById("btnKopyalaMcp");
             if (!input) return;
-            navigator.clipboard.writeText(input.value);
+            const bitti = () => {
+                if (!btn) return;
+                btn.textContent = "Kopyalandı!";
+                setTimeout(() => { btn.textContent = "Kopyala"; }, 1800);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(input.value).then(bitti).catch(() => {
+                    input.select();
+                    document.execCommand("copy");
+                    bitti();
+                });
+            } else {
+                input.select();
+                document.execCommand("copy");
+                bitti();
+            }
         }
     </script>
 }

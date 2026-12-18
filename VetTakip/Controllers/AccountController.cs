@@ -151,6 +151,7 @@ public class AccountController : Controller
         var kullanici = await _userManager.GetUserAsync(User);
         if (kullanici == null)
         {
+            await _signInManager.SignOutAsync();
             return RedirectToAction(nameof(Login));
         }
 
@@ -178,6 +179,7 @@ public class AccountController : Controller
         var kullanici = await _userManager.GetUserAsync(User);
         if (kullanici == null)
         {
+            await _signInManager.SignOutAsync();
             return RedirectToAction(nameof(Login));
         }
 
@@ -202,6 +204,7 @@ public class AccountController : Controller
         var kullanici = await _userManager.GetUserAsync(User);
         if (kullanici == null)
         {
+            await _signInManager.SignOutAsync();
             return RedirectToAction(nameof(Login));
         }
 

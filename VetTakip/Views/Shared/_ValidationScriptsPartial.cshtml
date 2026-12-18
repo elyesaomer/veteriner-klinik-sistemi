@@ -1,2 +1,21 @@
-﻿<script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
+<script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
 <script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
+<script>
+    // jQuery Validation'in varsayilan Ingilizce mesajlarini (min/max/step/number vb.) Turkceye cevirir.
+    if (window.jQuery && jQuery.validator) {
+        jQuery.extend(jQuery.validator.messages, {
+            required: "Bu alan zorunludur.",
+            email: "Geçerli bir e-posta adresi giriniz.",
+            number: "Lütfen geçerli bir sayı giriniz.",
+            digits: "Lütfen yalnızca rakam giriniz.",
+            date: "Lütfen geçerli bir tarih giriniz.",
+            equalTo: "Lütfen aynı değeri tekrar giriniz.",
+            maxlength: jQuery.validator.format("En fazla {0} karakter girebilirsiniz."),
+            minlength: jQuery.validator.format("En az {0} karakter girmelisiniz."),
+            range: jQuery.validator.format("Lütfen {0} ile {1} arasında bir değer giriniz."),
+            max: jQuery.validator.format("Lütfen {0} veya daha küçük bir değer giriniz."),
+            min: jQuery.validator.format("Lütfen {0} veya daha büyük bir değer giriniz."),
+            step: jQuery.validator.format("Lütfen {0} katı olan bir değer giriniz.")
+        });
+    }
+</script>

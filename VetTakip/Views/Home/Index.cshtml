@@ -20,8 +20,11 @@
             @if (User.Identity?.IsAuthenticated == true)
             {
                 <div class="d-flex flex-wrap gap-2">
-                    <a asp-controller="Randevular" asp-action="Olustur" class="btn btn-success px-4">Randevu Al</a>
-                    <a asp-controller="Randevular" asp-action="Index" class="btn btn-outline-success px-4">
+                    @if (!User.IsInRole(Roller.Veteriner) || User.IsInRole(Roller.Admin))
+                    {
+                        <a asp-controller="Randevular" asp-action="Olustur" class="btn btn-success px-4">Randevu Al</a>
+                    }
+                    <a asp-controller="Randevular" asp-action="Index" class="btn @(User.IsInRole(Roller.Veteriner) && !User.IsInRole(Roller.Admin) ? "btn-success" : "btn-outline-success") px-4">
                         @(User.IsInRole(Roller.Admin) || User.IsInRole(Roller.Veteriner) ? "Randevular" : "Randevularım")
                     </a>
                     <a asp-controller="EvcilHayvanlar" asp-action="Index" class="btn btn-outline-success px-4">

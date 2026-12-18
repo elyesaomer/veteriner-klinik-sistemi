@@ -193,6 +193,8 @@ public class EvcilHayvanlarController : Controller
 
         ViewBag.AsiSayisi = await _db.AsiKayitlari.CountAsync(a => a.EvcilHayvanId == id);
         ViewBag.RandevuSayisi = await _db.Randevular.CountAsync(r => r.EvcilHayvanId == id);
+        ViewBag.KorumaliRandevuSayisi = await _db.Randevular.CountAsync(r =>
+            r.EvcilHayvanId == id && (r.Durum == RandevuDurumu.Onaylandi || r.Durum == RandevuDurumu.Tamamlandi));
         return View(hayvan);
     }
 
@@ -207,6 +209,15 @@ public class EvcilHayvanlarController : Controller
         if (!AdminMi && hayvan.SahipId != KullaniciId)
         {
             return Forbid();
+        }
+
+        // Onaylanmis/tamamlanmis randevularin ve ciro gecmisinin silinmesini engelle (Admin haric).
+        var korumaliVarMi = await _db.Randevular.AnyAsync(r =>
+            r.EvcilHayvanId == id && (r.Durum == RandevuDurumu.Onaylandi || r.Durum == RandevuDurumu.Tamamlandi));
+        if (!AdminMi && korumaliVarMi)
+        {
+            TempData["Hata"] = "Onaylanmış veya tamamlanmış randevusu bulunan evcil hayvan kaydı silinemez.";
+            return RedirectToAction(nameof(Detay), new { id });
         }
 
         _db.EvcilHayvanlar.Remove(hayvan);

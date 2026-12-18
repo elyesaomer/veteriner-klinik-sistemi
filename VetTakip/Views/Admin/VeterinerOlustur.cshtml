@@ -70,12 +70,12 @@
                         <div class="row">
                             <div class="col-md-6 mb-2">
                                 <label asp-for="KullaniciEmail" class="form-label"></label>
-                                <input asp-for="KullaniciEmail" class="form-control" />
+                                <input asp-for="KullaniciEmail" class="form-control" autocomplete="off" />
                                 <span asp-validation-for="KullaniciEmail" class="text-danger small"></span>
                             </div>
                             <div class="col-md-6 mb-2">
                                 <label asp-for="KullaniciSifre" class="form-label"></label>
-                                <input asp-for="KullaniciSifre" class="form-control" />
+                                <input asp-for="KullaniciSifre" class="form-control" autocomplete="new-password" />
                                 <span asp-validation-for="KullaniciSifre" class="text-danger small"></span>
                             </div>
                         </div>

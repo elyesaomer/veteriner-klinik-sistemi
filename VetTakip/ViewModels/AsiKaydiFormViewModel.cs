@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace VetTakip.ViewModels;
@@ -34,5 +35,6 @@ public class AsiKaydiFormViewModel
     public string? Not { get; set; }
 
     // Acilir listede (dropdown) yalnizca kullanicinin yetkili oldugu hayvanlar gosterilir.
+    [ValidateNever]
     public List<SelectListItem> HayvanSecenekleri { get; set; } = new();
 }

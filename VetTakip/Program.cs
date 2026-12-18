@@ -1,9 +1,12 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.EntityFrameworkCore;
+using ModelContextProtocol.AspNetCore;
 using VetTakip.Data;
 using VetTakip.Models;
+using VetTakip.Security;
 using VetTakip.Services;
 
 // Uygulamanin baslangic noktasi: servis kayitlari ve HTTP istek hatti (middleware) burada kurulur.
@@ -67,6 +70,50 @@ builder.Services.ConfigureApplicationCookie(options =>
 // Ortak is kurallari servisleri (Dependency Injection): MVC, REST API ve MCP ayni servisleri kullanir.
 builder.Services.AddScoped<IRandevuServisi, RandevuServisi>();
 builder.Services.AddScoped<IRaporVeSorguServisi, RaporVeSorguServisi>();
+builder.Services.AddHttpContextAccessor();
+
+// MCP ucu (/mcp) icin kisisel Bearer token kimlik dogrulama semasi ve yetki politikasi.
+builder.Services.AddAuthentication()
+    .AddScheme<AuthenticationSchemeOptions, McpBearerAuthenticationHandler>(
+        McpBearerAuthenticationHandler.SchemeName, _ => { });
+
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("McpPolicy", policy =>
+    {
+        policy.AddAuthenticationSchemes(McpBearerAuthenticationHandler.SchemeName);
+        policy.RequireAuthenticatedUser();
+    });
+
+// Yerel MCP Inspector tarayici arayuzunun /mcp ucuna baglanabilmesi icin yalnizca localhost CORS izni.
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("McpInspectorCors", policy =>
+    {
+        policy.SetIsOriginAllowed(origin =>
+                Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
+                (uri.Host.Equals("localhost", StringComparison.OrdinalIgnoreCase) || uri.Host == "127.0.0.1"))
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .WithExposedHeaders("Mcp-Session-Id");
+    });
+});
+
+// Resmi ModelContextProtocol.AspNetCore SDK ile MCP sunucusu kaydi.
+// [McpServerToolType] sinifindaki araclar (uygun_saatler, asi_takvimi, randevu_olustur, hayvanlarim_ve_hizmetler) otomatik kesfedilir.
+builder.Services.AddMcpServer(options =>
+{
+    options.ServerInfo = new()
+    {
+        Name = "VetTakip-MCP",
+        Version = "1.0.0"
+    };
+})
+.WithHttpTransport(options =>
+{
+    options.SessionMode = HttpServerSessionMode.Stateless;
+})
+.AddAuthorizationFilters()
+.WithToolsFromAssembly();
 
 // MVC desenindeki Controller ve View (Razor sayfasi) destegini ekler.
 builder.Services.AddControllersWithViews();
@@ -76,6 +123,7 @@ var kulturu = new CultureInfo("tr-TR");
 kulturu.NumberFormat.NumberDecimalSeparator = ".";
 kulturu.NumberFormat.CurrencyDecimalSeparator = ".";
 kulturu.NumberFormat.NumberGroupSeparator = "";
+kulturu.NumberFormat.CurrencyGroupSeparator = "";
 
 var app = builder.Build();
 
@@ -101,6 +149,9 @@ if (!app.Environment.IsDevelopment())
 // Gelen istegin hangi Controller/Action'a gidecegini belirler.
 app.UseRouting();
 
+// MCP Inspector icin yalnizca localhost CORS politikasini devreye alir.
+app.UseCors("McpInspectorCors");
+
 // Onemli sira: Once kimlik dogrulama (kim bu?), sonra yetkilendirme (bunu yapmaya hakki var mi?) calisir.
 app.UseAuthentication();
 app.UseAuthorization();
@@ -108,7 +159,12 @@ app.UseAuthorization();
 // wwwroot altindaki CSS, JS ve kutuphane dosyalarini sunar.
 app.MapStaticAssets();
 
-// Varsayilan MVC rotasi: ornegin /Pets/Details/3 -> PetsController.Details(3)
+// Yetkilendirme ile korunan MCP (Model Context Protocol) Streamable HTTP ucu.
+app.MapMcp("/mcp")
+   .RequireCors("McpInspectorCors")
+   .RequireAuthorization("McpPolicy");
+
+// Varsayilan MVC rotasi: ornegin /EvcilHayvanlar/Detay/3 -> EvcilHayvanlarController.Detay(3)
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")

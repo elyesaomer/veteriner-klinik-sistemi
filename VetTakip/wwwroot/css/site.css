@@ -21,6 +21,11 @@ body {
   margin-bottom: 0;
 }
 
+.validation-summary-errors ul {
+  margin-bottom: 0;
+  padding-left: 1.2rem;
+}
+
 .form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
   color: var(--bs-secondary-color);
   text-align: end;

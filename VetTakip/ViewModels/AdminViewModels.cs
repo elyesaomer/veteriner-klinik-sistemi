@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using VetTakip.Dtos;
 using VetTakip.Models;
 
@@ -10,7 +11,7 @@ namespace VetTakip.ViewModels;
 public class HomeIndexViewModel
 {
     public Klinik? Klinik { get; set; }
-    public List<Hizmet> Hizmetler { get; set; } = new();
+    public IReadOnlyList<HizmetDto> Hizmetler { get; set; } = Array.Empty<HizmetDto>();
     public IReadOnlyList<VeterinerDto> Veterinerler { get; set; } = Array.Empty<VeterinerDto>();
 }
 
@@ -62,7 +63,8 @@ public class VeterinerFormViewModel
     [Display(Name = "Verebildiği Hizmetler")]
     public List<int> SecilenHizmetIds { get; set; } = new();
 
-    // Sayfada tum hizmetleri listelemek icin doldurulur.
+    // Sayfada tum hizmetleri listelemek icin doldurulur (formdan gelen veri degildir).
+    [ValidateNever]
     public List<Hizmet> TumHizmetler { get; set; } = new();
 
     // Duzenleme ekraninda mevcut bagli hesabi gostermek icin.
@@ -84,8 +86,15 @@ public class VeterinerFormViewModel
 public class MusaitlikYonetimViewModel
 {
     public int VeterinerId { get; set; }
+
+    // Yalnizca sayfada baslik gostermek icin doldurulur; POST formunda gonderilmez.
+    [ValidateNever]
     public string VeterinerAdSoyad { get; set; } = string.Empty;
+
+    [ValidateNever]
     public Klinik? Klinik { get; set; }
+
+    [ValidateNever]
     public List<VeterinerMusaitlik> MevcutMusaitlikler { get; set; } = new();
 
     [Required(ErrorMessage = "Gün seçimi zorunludur.")]

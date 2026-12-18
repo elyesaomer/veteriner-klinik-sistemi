@@ -28,12 +28,8 @@ public class HomeController : Controller
         var model = new HomeIndexViewModel
         {
             Klinik = await _db.Klinikler.AsNoTracking().FirstOrDefaultAsync(),
-            Hizmetler = await _db.Hizmetler
-                .AsNoTracking()
-                .Where(h => h.AktifMi)
-                .OrderBy(h => h.Ad)
-                .ToListAsync(),
-            // Ortak servis katmani kullanilarak veterinerler, hizmetleri ve musaitlikleri getirilir.
+            // Ortak servis katmani kullanilarak aktif hizmetler ve veterinerler getirilir.
+            Hizmetler = await _sorguServisi.AktifHizmetleriGetirAsync(),
             Veterinerler = await _sorguServisi.VeterinerleriGetirAsync()
         };
 

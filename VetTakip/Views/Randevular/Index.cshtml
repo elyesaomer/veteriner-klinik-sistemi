@@ -1,5 +1,4 @@
 @model List<VetTakip.Models.Randevu>
-@using System.Security.Claims
 @using VetTakip.Services
 @{
     var adminMi = User.IsInRole(Roller.Admin);
@@ -17,7 +16,10 @@
                 : "Evcil hayvanlarınız için aldığınız randevular")
         </p>
     </div>
-    <a asp-action="Olustur" class="btn btn-success">+ Yeni Randevu Al</a>
+    @if (!vetMi || adminMi)
+    {
+        <a asp-action="Olustur" class="btn btn-success">+ Yeni Randevu Al</a>
+    }
 </div>
 
 <div class="d-flex flex-wrap gap-2 mb-3">

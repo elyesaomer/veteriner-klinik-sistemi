@@ -104,6 +104,11 @@ public static class DbSeeder
         if (!await db.Veterinerler.AnyAsync())
         {
             var hizmetler = await db.Hizmetler.ToDictionaryAsync(h => h.Ad);
+            string[] gerekliHizmetler = ["Genel Muayene", "Aşı Uygulaması", "Diş Temizliği", "Tıraş ve Bakım", "Kısırlaştırma"];
+            if (!gerekliHizmetler.All(hizmetler.ContainsKey))
+            {
+                return;
+            }
 
             var vetUser1 = await KullaniciOlusturVeyaGetirAsync(userManager, "elif@vettakip.com", "Elif Çelik", demoSifre, Roller.Veteriner);
             var vetUser2 = await KullaniciOlusturVeyaGetirAsync(userManager, "burak@vettakip.com", "Burak Aksoy", demoSifre, Roller.Veteriner);
@@ -275,15 +280,20 @@ public static class DbSeeder
         // 9) Ornek randevular (tamamlanmis, onaylanmis ve bekleyen birer ornek).
         if (!await db.Randevular.AnyAsync())
         {
-            var pamuk = await db.EvcilHayvanlar.FirstAsync(e => e.Ad == "Pamuk");
-            var karabas = await db.EvcilHayvanlar.FirstAsync(e => e.Ad == "Karabaş");
-            var mavis = await db.EvcilHayvanlar.FirstAsync(e => e.Ad == "Maviş");
+            var pamuk = await db.EvcilHayvanlar.FirstOrDefaultAsync(e => e.Ad == "Pamuk");
+            var karabas = await db.EvcilHayvanlar.FirstOrDefaultAsync(e => e.Ad == "Karabaş");
+            var mavis = await db.EvcilHayvanlar.FirstOrDefaultAsync(e => e.Ad == "Maviş");
 
-            var elif = await db.Veterinerler.FirstAsync(v => v.AdSoyad == "Elif Çelik");
-            var yasin = await db.Veterinerler.FirstAsync(v => v.AdSoyad == "Yasin Çevik");
+            var elif = await db.Veterinerler.FirstOrDefaultAsync(v => v.AdSoyad == "Elif Çelik");
+            var yasin = await db.Veterinerler.FirstOrDefaultAsync(v => v.AdSoyad == "Yasin Çevik");
 
-            var muayene = await db.Hizmetler.FirstAsync(h => h.Ad == "Genel Muayene");
-            var disTemizligi = await db.Hizmetler.FirstAsync(h => h.Ad == "Diş Temizliği");
+            var muayene = await db.Hizmetler.FirstOrDefaultAsync(h => h.Ad == "Genel Muayene");
+            var disTemizligi = await db.Hizmetler.FirstOrDefaultAsync(h => h.Ad == "Diş Temizliği");
+
+            if (pamuk == null || karabas == null || mavis == null || elif == null || yasin == null || muayene == null || disTemizligi == null)
+            {
+                return;
+            }
 
             var elifIleriGun = SonrakiUygunGun(DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday);
             var yasinIleriGun = SonrakiUygunGun(DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Saturday);

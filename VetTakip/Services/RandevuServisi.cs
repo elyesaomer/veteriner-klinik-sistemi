@@ -14,6 +14,10 @@ public class RandevuServisi : IRandevuServisi
     // Listelenen onerilen saat dilimleri 30'ar dakika arayla uretilir (ornegin 09:00, 09:30, 10:00).
     // Cakisma kontrolu ise secilen hizmetin gercek suresine (20, 30, 45, 60, 90 dk vb.) gore dakika bazinda yapilir.
     private const int SlotAdimiDakika = 30;
+    private const int MaxMuayeneNotuUzunlugu = 1000;
+
+    // Ayni anda gelen iki istegin ayni bos saati cifte rezerve etmesini (race condition) onlemek icin kilit.
+    private static readonly SemaphoreSlim RandevuKilidi = new(1, 1);
 
     private readonly AppDbContext _db;
 
@@ -137,132 +141,185 @@ public class RandevuServisi : IRandevuServisi
 
     public async Task<IslemSonucu<RandevuDto>> RandevuOlusturAsync(RandevuOlusturIstekDto istek, string kullaniciId, bool adminMi)
     {
-        var dogrulama = await RandevuKurallariniDogrulaAsync(istek, kullaniciId, adminMi, haricRandevuId: null);
-        if (!dogrulama.Basarili)
+        await RandevuKilidi.WaitAsync();
+        try
         {
-            return IslemSonucu<RandevuDto>.Hata(dogrulama.Mesaj, dogrulama.HttpDurumKodu);
+            var dogrulama = await RandevuKurallariniDogrulaAsync(istek, kullaniciId, adminMi, haricRandevuId: null);
+            if (!dogrulama.Basarili)
+            {
+                return IslemSonucu<RandevuDto>.Hata(dogrulama.Mesaj, dogrulama.HttpDurumKodu);
+            }
+
+            var (hizmet, temizBaslangic) = dogrulama.Veri;
+
+            var yeniRandevu = new Randevu
+            {
+                EvcilHayvanId = istek.EvcilHayvanId,
+                VeterinerId = istek.VeterinerId,
+                HizmetId = istek.HizmetId,
+                BaslangicZamani = temizBaslangic,
+                // Randevu anindaki sure ve ucreti sabitle (sonradan hizmete zam gelirse eski kayit degismesin).
+                SureDakika = hizmet.SureDakika,
+                Ucret = hizmet.Ucret,
+                // Odev kurali: her yeni randevu "Bekliyor" durumunda olusur.
+                Durum = RandevuDurumu.Bekliyor,
+                SikayetNotu = istek.SikayetNotu?.Trim(),
+                OlusturmaTarihi = DateTime.Now
+            };
+
+            _db.Randevular.Add(yeniRandevu);
+            await _db.SaveChangesAsync();
+
+            var kayit = await RandevuyuIliskileriyleGetirAsync(yeniRandevu.Id);
+            return IslemSonucu<RandevuDto>.Tamam(
+                DtoyaCevir(kayit!),
+                "Randevunuz 'Bekliyor' durumunda oluşturuldu. Veteriner veya yönetici onayından sonra kesinleşecektir.",
+                StatusCodes.Status201Created);
         }
-
-        var (hizmet, temizBaslangic) = dogrulama.Veri;
-
-        var yeniRandevu = new Randevu
+        finally
         {
-            EvcilHayvanId = istek.EvcilHayvanId,
-            VeterinerId = istek.VeterinerId,
-            HizmetId = istek.HizmetId,
-            BaslangicZamani = temizBaslangic,
-            // Randevu anindaki sure ve ucreti sabitle (sonradan hizmete zam gelirse eski kayit degismesin).
-            SureDakika = hizmet.SureDakika,
-            Ucret = hizmet.Ucret,
-            // Odev kurali: her yeni randevu "Bekliyor" durumunda olusur.
-            Durum = RandevuDurumu.Bekliyor,
-            SikayetNotu = istek.SikayetNotu?.Trim(),
-            OlusturmaTarihi = DateTime.Now
-        };
-
-        _db.Randevular.Add(yeniRandevu);
-        await _db.SaveChangesAsync();
-
-        var kayit = await RandevuyuIliskileriyleGetirAsync(yeniRandevu.Id);
-        return IslemSonucu<RandevuDto>.Tamam(
-            DtoyaCevir(kayit!),
-            "Randevunuz 'Bekliyor' durumunda oluşturuldu. Veteriner veya yönetici onayından sonra kesinleşecektir.",
-            StatusCodes.Status201Created);
+            RandevuKilidi.Release();
+        }
     }
 
     public async Task<IslemSonucu<RandevuDto>> RandevuGuncelleAsync(int randevuId, RandevuOlusturIstekDto istek, string kullaniciId, bool adminMi)
     {
-        var randevu = await _db.Randevular
-            .Include(r => r.EvcilHayvan)
-            .FirstOrDefaultAsync(r => r.Id == randevuId);
-
-        if (randevu == null)
+        await RandevuKilidi.WaitAsync();
+        try
         {
-            return IslemSonucu<RandevuDto>.Hata("Randevu bulunamadı.", StatusCodes.Status404NotFound);
-        }
+            var randevu = await _db.Randevular
+                .Include(r => r.EvcilHayvan)
+                .FirstOrDefaultAsync(r => r.Id == randevuId);
 
-        // IDOR kontrolu: Admin degilse sadece kendi hayvaninin randevusunu guncelleyebilir.
-        if (!adminMi && randevu.EvcilHayvan?.SahipId != kullaniciId)
+            if (randevu == null)
+            {
+                return IslemSonucu<RandevuDto>.Hata("Randevu bulunamadı.", StatusCodes.Status404NotFound);
+            }
+
+            // IDOR kontrolu: Admin degilse sadece kendi hayvaninin randevusunu guncelleyebilir.
+            if (!adminMi && randevu.EvcilHayvan?.SahipId != kullaniciId)
+            {
+                return IslemSonucu<RandevuDto>.Hata("Bu randevuyu güncelleme yetkiniz yok.", StatusCodes.Status403Forbidden);
+            }
+
+            if (randevu.Durum == RandevuDurumu.Tamamlandi || randevu.Durum == RandevuDurumu.Reddedildi)
+            {
+                return IslemSonucu<RandevuDto>.Hata("Tamamlanan veya reddedilen randevular düzenlenemez.", StatusCodes.Status400BadRequest);
+            }
+
+            if (!adminMi && randevu.Durum != RandevuDurumu.Bekliyor)
+            {
+                return IslemSonucu<RandevuDto>.Hata("Onaylanmış randevuları doğrudan değiştiremezsiniz; lütfen klinik ile iletişime geçin.", StatusCodes.Status400BadRequest);
+            }
+
+            // Cakisma kontrolunde randevunun kendisini haric tutuyoruz (aksi halde kendi saatiyle cakisirdi).
+            var dogrulama = await RandevuKurallariniDogrulaAsync(istek, kullaniciId, adminMi, haricRandevuId: randevuId);
+            if (!dogrulama.Basarili)
+            {
+                return IslemSonucu<RandevuDto>.Hata(dogrulama.Mesaj, dogrulama.HttpDurumKodu);
+            }
+
+            var (hizmet, temizBaslangic) = dogrulama.Veri;
+
+            // Hizmet degismediyse randevu anindaki sabitlenmis sure ve ucret korunur; degistiyse yeni hizmetinki alinir.
+            if (randevu.HizmetId != istek.HizmetId)
+            {
+                randevu.SureDakika = hizmet.SureDakika;
+                randevu.Ucret = hizmet.Ucret;
+            }
+
+            randevu.EvcilHayvanId = istek.EvcilHayvanId;
+            randevu.VeterinerId = istek.VeterinerId;
+            randevu.HizmetId = istek.HizmetId;
+            randevu.BaslangicZamani = temizBaslangic;
+            randevu.SikayetNotu = istek.SikayetNotu?.Trim();
+
+            await _db.SaveChangesAsync();
+
+            var guncel = await RandevuyuIliskileriyleGetirAsync(randevu.Id);
+            return IslemSonucu<RandevuDto>.Tamam(DtoyaCevir(guncel!), "Randevu başarıyla güncellendi.");
+        }
+        finally
         {
-            return IslemSonucu<RandevuDto>.Hata("Bu randevuyu güncelleme yetkiniz yok.", StatusCodes.Status403Forbidden);
+            RandevuKilidi.Release();
         }
-
-        if (randevu.Durum == RandevuDurumu.Tamamlandi || randevu.Durum == RandevuDurumu.Reddedildi)
-        {
-            return IslemSonucu<RandevuDto>.Hata("Tamamlanan veya reddedilen randevular düzenlenemez.", StatusCodes.Status400BadRequest);
-        }
-
-        if (!adminMi && randevu.Durum != RandevuDurumu.Bekliyor)
-        {
-            return IslemSonucu<RandevuDto>.Hata("Onaylanmış randevuları doğrudan değiştiremezsiniz; lütfen klinik ile iletişime geçin.", StatusCodes.Status400BadRequest);
-        }
-
-        // Cakisma kontrolunde randevunun kendisini haric tutuyoruz (aksi halde kendi saatiyle cakisirdi).
-        var dogrulama = await RandevuKurallariniDogrulaAsync(istek, kullaniciId, adminMi, haricRandevuId: randevuId);
-        if (!dogrulama.Basarili)
-        {
-            return IslemSonucu<RandevuDto>.Hata(dogrulama.Mesaj, dogrulama.HttpDurumKodu);
-        }
-
-        var (hizmet, temizBaslangic) = dogrulama.Veri;
-
-        randevu.EvcilHayvanId = istek.EvcilHayvanId;
-        randevu.VeterinerId = istek.VeterinerId;
-        randevu.HizmetId = istek.HizmetId;
-        randevu.BaslangicZamani = temizBaslangic;
-        randevu.SureDakika = hizmet.SureDakika;
-        randevu.Ucret = hizmet.Ucret;
-        randevu.SikayetNotu = istek.SikayetNotu?.Trim();
-
-        await _db.SaveChangesAsync();
-
-        var guncel = await RandevuyuIliskileriyleGetirAsync(randevu.Id);
-        return IslemSonucu<RandevuDto>.Tamam(DtoyaCevir(guncel!), "Randevu başarıyla güncellendi.");
     }
 
-    public async Task<IslemSonucu<RandevuDto>> DurumDegistirAsync(int randevuId, RandevuDurumu yeniDurum, string? muayeneNotu, string kullaniciId, bool adminMi)
+    public async Task<IslemSonucu<RandevuDto>> DurumDegistirAsync(
+        int randevuId,
+        RandevuDurumu yeniDurum,
+        string? muayeneNotu,
+        string kullaniciId,
+        bool adminMi,
+        bool veterinerMi)
     {
+        // Disaridan uydurma bir sayisal enum degeri (ornegin 99) gonderilmesini engelle.
+        if (!Enum.IsDefined(typeof(RandevuDurumu), yeniDurum))
+        {
+            return IslemSonucu<RandevuDto>.Hata("Geçersiz randevu durumu.", StatusCodes.Status400BadRequest);
+        }
+
         var randevu = await RandevuyuIliskileriyleGetirAsync(randevuId);
         if (randevu == null)
         {
             return IslemSonucu<RandevuDto>.Hata("Randevu bulunamadı.", StatusCodes.Status404NotFound);
         }
 
-        // Sadece Admin veya randevunun atandigi ilgili veteriner onay/red/tamamlama yapabilir.
-        var ilgiliVeterinerMi = randevu.Veteriner?.KullaniciId == kullaniciId;
+        // Sadece Admin veya aktif "Veteriner" rolune sahip ilgili hekim onay/red/tamamlama yapabilir.
+        var ilgiliVeterinerMi = veterinerMi && randevu.Veteriner?.KullaniciId == kullaniciId;
         if (!adminMi && !ilgiliVeterinerMi)
         {
             return IslemSonucu<RandevuDto>.Hata("Yalnızca yönetici veya randevunun ilgili veteriner hekimi durumu değiştirebilir.", StatusCodes.Status403Forbidden);
         }
 
-        if (yeniDurum == RandevuDurumu.Tamamlandi && randevu.Durum != RandevuDurumu.Onaylandi && randevu.Durum != RandevuDurumu.Tamamlandi)
+        if (yeniDurum == randevu.Durum)
         {
-            return IslemSonucu<RandevuDto>.Hata("Yalnızca onaylanmış randevular tamamlandı olarak işaretlenebilir.", StatusCodes.Status400BadRequest);
+            return IslemSonucu<RandevuDto>.Hata("Randevu zaten bu durumda.", StatusCodes.Status400BadRequest);
         }
 
-        if (randevu.Durum == RandevuDurumu.Reddedildi && yeniDurum != RandevuDurumu.Reddedildi)
+        // Izin verilen durum gecisleri (geri alma veya atlama engellenir):
+        // Bekliyor -> Onaylandi | Reddedildi
+        // Onaylandi -> Tamamlandi | Reddedildi
+        var gecisGecerli = (randevu.Durum, yeniDurum) switch
         {
-            return IslemSonucu<RandevuDto>.Hata("Reddedilmiş bir randevunun durumu değiştirilemez; saat çakışmasını önlemek için yeni randevu oluşturulmalıdır.", StatusCodes.Status400BadRequest);
+            (RandevuDurumu.Bekliyor, RandevuDurumu.Onaylandi) => true,
+            (RandevuDurumu.Bekliyor, RandevuDurumu.Reddedildi) => true,
+            (RandevuDurumu.Onaylandi, RandevuDurumu.Tamamlandi) => true,
+            (RandevuDurumu.Onaylandi, RandevuDurumu.Reddedildi) => true,
+            _ => false
+        };
+
+        if (!gecisGecerli)
+        {
+            return IslemSonucu<RandevuDto>.Hata(
+                $"'{GunYardimcisi.DurumMetni(randevu.Durum)}' durumundaki bir randevu '{GunYardimcisi.DurumMetni(yeniDurum)}' durumuna geçirilemez.",
+                StatusCodes.Status400BadRequest);
         }
 
-        if ((yeniDurum == RandevuDurumu.Onaylandi || yeniDurum == RandevuDurumu.Reddedildi) && randevu.Durum == RandevuDurumu.Tamamlandi)
+        // Muayene notu yalnizca randevu "Tamamlandi" yapilirken kaydedilir ve uzunlugu sunucuda da kontrol edilir.
+        if (yeniDurum == RandevuDurumu.Tamamlandi && muayeneNotu != null)
         {
-            return IslemSonucu<RandevuDto>.Hata("Tamamlanmış bir randevunun durumu geri alınamaz.", StatusCodes.Status400BadRequest);
+            var temizNot = muayeneNotu.Trim();
+            if (temizNot.Length > MaxMuayeneNotuUzunlugu)
+            {
+                return IslemSonucu<RandevuDto>.Hata($"Muayene notu en fazla {MaxMuayeneNotuUzunlugu} karakter olabilir.", StatusCodes.Status400BadRequest);
+            }
+            randevu.MuayeneNotu = temizNot;
         }
 
         randevu.Durum = yeniDurum;
-        if (muayeneNotu != null)
-        {
-            randevu.MuayeneNotu = muayeneNotu.Trim();
-        }
-
         await _db.SaveChangesAsync();
 
         var mesaj = $"Randevu durumu '{GunYardimcisi.DurumMetni(yeniDurum)}' olarak güncellendi.";
         return IslemSonucu<RandevuDto>.Tamam(DtoyaCevir(randevu), mesaj);
     }
 
-    public async Task<IslemSonucu<RandevuDto>> MuayeneNotuKaydetAsync(int randevuId, string? muayeneNotu, string kullaniciId, bool adminMi)
+    public async Task<IslemSonucu<RandevuDto>> MuayeneNotuKaydetAsync(
+        int randevuId,
+        string? muayeneNotu,
+        string kullaniciId,
+        bool adminMi,
+        bool veterinerMi)
     {
         var randevu = await RandevuyuIliskileriyleGetirAsync(randevuId);
         if (randevu == null)
@@ -270,7 +327,7 @@ public class RandevuServisi : IRandevuServisi
             return IslemSonucu<RandevuDto>.Hata("Randevu bulunamadı.", StatusCodes.Status404NotFound);
         }
 
-        var ilgiliVeterinerMi = randevu.Veteriner?.KullaniciId == kullaniciId;
+        var ilgiliVeterinerMi = veterinerMi && randevu.Veteriner?.KullaniciId == kullaniciId;
         if (!adminMi && !ilgiliVeterinerMi)
         {
             return IslemSonucu<RandevuDto>.Hata("Muayene notunu yalnızca yönetici veya ilgili veteriner hekim girebilir.", StatusCodes.Status403Forbidden);
@@ -281,7 +338,13 @@ public class RandevuServisi : IRandevuServisi
             return IslemSonucu<RandevuDto>.Hata("Muayene notu yalnızca tamamlanan randevular için kaydedilebilir.", StatusCodes.Status400BadRequest);
         }
 
-        randevu.MuayeneNotu = muayeneNotu?.Trim();
+        var temizNot = muayeneNotu?.Trim();
+        if (temizNot != null && temizNot.Length > MaxMuayeneNotuUzunlugu)
+        {
+            return IslemSonucu<RandevuDto>.Hata($"Muayene notu en fazla {MaxMuayeneNotuUzunlugu} karakter olabilir.", StatusCodes.Status400BadRequest);
+        }
+
+        randevu.MuayeneNotu = temizNot;
         await _db.SaveChangesAsync();
 
         return IslemSonucu<RandevuDto>.Tamam(DtoyaCevir(randevu), "Muayene notu kaydedildi.");
@@ -303,9 +366,10 @@ public class RandevuServisi : IRandevuServisi
             return IslemSonucu<bool>.Hata("Bu randevuyu silme yetkiniz yok.", StatusCodes.Status403Forbidden);
         }
 
-        if (!adminMi && randevu.Durum == RandevuDurumu.Tamamlandi)
+        // Uye yalnizca henuz onaylanmamis ("Bekliyor") randevusunu silebilir.
+        if (!adminMi && randevu.Durum != RandevuDurumu.Bekliyor)
         {
-            return IslemSonucu<bool>.Hata("Tamamlanmış randevular silinemez.", StatusCodes.Status400BadRequest);
+            return IslemSonucu<bool>.Hata("Yalnızca 'Bekliyor' durumundaki randevularınızı silebilirsiniz.", StatusCodes.Status400BadRequest);
         }
 
         _db.Randevular.Remove(randevu);
@@ -388,13 +452,22 @@ public class RandevuServisi : IRandevuServisi
             return IslemSonucu<(Hizmet, DateTime)>.Hata($"{veteriner.AdSoyad}, '{hizmet.Ad}' hizmetini vermemektedir.", StatusCodes.Status400BadRequest);
         }
 
-        // Saniye/milisaniye farklarini temizleyip dakika bazinda calis.
+        if (istek.BaslangicZamani == default)
+        {
+            return IslemSonucu<(Hizmet, DateTime)>.Hata("Randevu tarih ve saati zorunludur.", StatusCodes.Status400BadRequest);
+        }
+
+        // UTC ("...Z") olarak gelen tarihleri yerel klinik saatine cevir; saniye/milisaniye farklarini temizle.
+        var yerelZaman = istek.BaslangicZamani.Kind == DateTimeKind.Utc
+            ? istek.BaslangicZamani.ToLocalTime()
+            : istek.BaslangicZamani;
+
         var baslangic = new DateTime(
-            istek.BaslangicZamani.Year,
-            istek.BaslangicZamani.Month,
-            istek.BaslangicZamani.Day,
-            istek.BaslangicZamani.Hour,
-            istek.BaslangicZamani.Minute,
+            yerelZaman.Year,
+            yerelZaman.Month,
+            yerelZaman.Day,
+            yerelZaman.Hour,
+            yerelZaman.Minute,
             0);
 
         if (baslangic <= DateTime.Now)
@@ -460,6 +533,28 @@ public class RandevuServisi : IRandevuServisi
             {
                 return IslemSonucu<(Hizmet, DateTime)>.Hata(
                     $"Saat çakışması: {veteriner.AdSoyad} {mevcut.BaslangicZamani:HH:mm} - {mevcutBitis:HH:mm} arasında başka bir randevuya sahip (istediğiniz hizmet süresi: {hizmet.SureDakika} dk).",
+                    StatusCodes.Status409Conflict);
+            }
+        }
+
+        // Ayni evcil hayvan icin ayni saatte baska bir randevu var mi? (Cifte randevuyu engelle.)
+        var hayvanRandevulari = await _db.Randevular
+            .AsNoTracking()
+            .Where(r => r.EvcilHayvanId == hayvan.Id
+                     && r.BaslangicZamani >= gunBaslangici
+                     && r.BaslangicZamani < gunSonu
+                     && r.Durum != RandevuDurumu.Reddedildi
+                     && (!haricRandevuId.HasValue || r.Id != haricRandevuId.Value))
+            .Select(r => new { r.BaslangicZamani, r.SureDakika })
+            .ToListAsync();
+
+        foreach (var mevcut in hayvanRandevulari)
+        {
+            var mevcutBitis = mevcut.BaslangicZamani.AddMinutes(mevcut.SureDakika);
+            if (AralikCakisiyorMu(baslangic, bitis, mevcut.BaslangicZamani, mevcutBitis))
+            {
+                return IslemSonucu<(Hizmet, DateTime)>.Hata(
+                    $"Saat çakışması: {hayvan.Ad} için {mevcut.BaslangicZamani:HH:mm} - {mevcutBitis:HH:mm} arasında zaten başka bir randevu bulunmaktadır.",
                     StatusCodes.Status409Conflict);
             }
         }

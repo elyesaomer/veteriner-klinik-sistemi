@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace VetTakip.ViewModels;
@@ -40,7 +41,10 @@ public class RandevuFormViewModel
     [Display(Name = "Şikâyet / Not (İsteğe Bağlı)")]
     public string? SikayetNotu { get; set; }
 
+    [ValidateNever]
     public List<SelectListItem> HayvanSecenekleri { get; set; } = new();
+    [ValidateNever]
     public List<SelectListItem> HizmetSecenekleri { get; set; } = new();
+    [ValidateNever]
     public List<SelectListItem> VeterinerSecenekleri { get; set; } = new();
 }

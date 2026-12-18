@@ -8,7 +8,7 @@
         <div class="card border-0 shadow-sm">
             <div class="card-body p-4">
                 <h3 class="mb-3">Veteriner Hekim Düzenle</h3>
-                <form asp-action="VeterinerDuzenle" method="post">
+                <form asp-action="VeterinerDuzenle" asp-route-id="@Model.Id" method="post">
                     <input type="hidden" asp-for="Id" />
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small"></div>
 
@@ -77,12 +77,12 @@
                             <div class="row">
                                 <div class="col-md-6 mb-2">
                                     <label asp-for="KullaniciEmail" class="form-label"></label>
-                                    <input asp-for="KullaniciEmail" class="form-control" />
+                                    <input asp-for="KullaniciEmail" class="form-control" autocomplete="off" />
                                     <span asp-validation-for="KullaniciEmail" class="text-danger small"></span>
                                 </div>
                                 <div class="col-md-6 mb-2">
                                     <label asp-for="KullaniciSifre" class="form-label"></label>
-                                    <input asp-for="KullaniciSifre" class="form-control" />
+                                    <input asp-for="KullaniciSifre" class="form-control" autocomplete="new-password" />
                                     <span asp-validation-for="KullaniciSifre" class="text-danger small"></span>
                                 </div>
                             </div>

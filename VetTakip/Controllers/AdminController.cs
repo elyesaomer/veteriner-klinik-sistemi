@@ -67,7 +67,11 @@ public class AdminController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> KlinikDuzenle(Klinik model)
     {
-        if (model.KapanisSaati <= model.AcilisSaati)
+        if (model.AcilisSaati < TimeSpan.Zero || model.KapanisSaati >= TimeSpan.FromHours(24))
+        {
+            ModelState.AddModelError(string.Empty, "Açılış ve kapanış saatleri 00:00 ile 23:59 arasında olmalıdır.");
+        }
+        else if (model.KapanisSaati <= model.AcilisSaati)
         {
             ModelState.AddModelError(nameof(model.KapanisSaati), "Kapanış saati, açılış saatinden sonra olmalıdır.");
         }
@@ -270,6 +274,10 @@ public class AdminController : Controller
     public async Task<IActionResult> VeterinerOlustur(VeterinerFormViewModel model)
     {
         var hesapIstendi = !string.IsNullOrWhiteSpace(model.KullaniciEmail);
+        if (!hesapIstendi && !string.IsNullOrWhiteSpace(model.KullaniciSifre))
+        {
+            ModelState.AddModelError(nameof(model.KullaniciEmail), "Şifre girdiğinizde giriş e-postası da zorunludur.");
+        }
         if (hesapIstendi && (string.IsNullOrWhiteSpace(model.KullaniciSifre) || model.KullaniciSifre.Length < 3))
         {
             ModelState.AddModelError(nameof(model.KullaniciSifre), "Giriş hesabı oluşturmak için en az 3 karakterlik şifre giriniz.");
@@ -352,6 +360,10 @@ public class AdminController : Controller
         if (mevcut == null) return NotFound();
 
         var yeniHesapIstendi = mevcut.KullaniciId == null && !string.IsNullOrWhiteSpace(model.KullaniciEmail);
+        if (mevcut.KullaniciId == null && !yeniHesapIstendi && !string.IsNullOrWhiteSpace(model.KullaniciSifre))
+        {
+            ModelState.AddModelError(nameof(model.KullaniciEmail), "Şifre girdiğinizde giriş e-postası da zorunludur.");
+        }
         if (yeniHesapIstendi && (string.IsNullOrWhiteSpace(model.KullaniciSifre) || model.KullaniciSifre.Length < 3))
         {
             ModelState.AddModelError(nameof(model.KullaniciSifre), "Giriş hesabı oluşturmak için en az 3 karakterlik şifre giriniz.");
@@ -381,6 +393,13 @@ public class AdminController : Controller
         mevcut.Telefon = model.Telefon?.Trim();
         mevcut.Biyografi = model.Biyografi?.Trim();
         mevcut.AktifMi = model.AktifMi;
+
+        // Bagli kullanici hesabi varsa ad soyad ve telefon bilgisini de esitle.
+        if (mevcut.Kullanici != null)
+        {
+            mevcut.Kullanici.AdSoyad = mevcut.AdSoyad;
+            mevcut.Kullanici.PhoneNumber = mevcut.Telefon;
+        }
 
         await _db.SaveChangesAsync();
         await VeterinerHizmetleriniGuncelleAsync(mevcut.Id, model.SecilenHizmetIds);
@@ -412,8 +431,24 @@ public class AdminController : Controller
             return RedirectToAction(nameof(Veterinerler));
         }
 
+        var bagliKullaniciId = vet.KullaniciId;
         _db.Veterinerler.Remove(vet);
         await _db.SaveChangesAsync();
+
+        // Silinen hekime bagli hesabin "Veteriner" rolunu kaldir (baska hastalarin kaydina erismeye devam etmesin).
+        if (!string.IsNullOrEmpty(bagliKullaniciId))
+        {
+            var kullanici = await _userManager.FindByIdAsync(bagliKullaniciId);
+            if (kullanici != null && await _userManager.IsInRoleAsync(kullanici, Roller.Veteriner))
+            {
+                await _userManager.RemoveFromRoleAsync(kullanici, Roller.Veteriner);
+                var kalanRoller = await _userManager.GetRolesAsync(kullanici);
+                if (kalanRoller.Count == 0)
+                {
+                    await _userManager.AddToRoleAsync(kullanici, Roller.Uye);
+                }
+            }
+        }
 
         TempData["Basari"] = $"'{vet.AdSoyad}' kaydı silindi.";
         return RedirectToAction(nameof(Veterinerler));
@@ -436,7 +471,16 @@ public class AdminController : Controller
         var vet = await _db.Veterinerler.AsNoTracking().FirstOrDefaultAsync(v => v.Id == model.VeterinerId);
         if (vet == null) return NotFound();
 
-        if (model.BitisSaati <= model.BaslangicSaati)
+        if (!Enum.IsDefined(typeof(DayOfWeek), model.Gun))
+        {
+            ModelState.AddModelError(nameof(model.Gun), "Geçersiz gün seçimi.");
+        }
+
+        if (model.BaslangicSaati < TimeSpan.Zero || model.BitisSaati >= TimeSpan.FromHours(24))
+        {
+            ModelState.AddModelError(string.Empty, "Saatler 00:00 ile 23:59 arasında olmalıdır.");
+        }
+        else if (model.BitisSaati <= model.BaslangicSaati)
         {
             ModelState.AddModelError(nameof(model.BitisSaati), "Bitiş saati, başlangıç saatinden sonra olmalıdır.");
         }
