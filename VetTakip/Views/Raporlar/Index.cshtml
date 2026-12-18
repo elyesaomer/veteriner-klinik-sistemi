@@ -1,0 +1,298 @@
+@{
+    ViewData["Title"] = "Raporlar (REST API)";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h2 class="mb-0">Raporlar ve Sorgulama</h2>
+        <p class="text-muted small mb-0">
+            Bu sayfadaki tüm tablolar doğrudan <code>/api/klinik/*</code> REST API uçlarından <code>fetch()</code> ile çekilir.
+        </p>
+    </div>
+    <button type="button" id="btnYenile" class="btn btn-outline-success btn-sm">Verileri Yenile</button>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Toplam Randevu</div>
+                <div id="kpiToplam" class="display-6 fw-bold text-dark">-</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Gerçekleşen Ciro (Tamamlanan)</div>
+                <div id="kpiGerceklesen" class="display-6 fw-bold text-success">-</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <div class="text-muted small">Onaylı + Tamamlanan Ciro</div>
+                <div id="kpiPlanlanan" class="display-6 fw-bold text-primary">-</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Hizmet Türüne Göre Randevu Sayısı ve Ciro</h5>
+        <code class="small text-muted">GET /api/klinik/rapor/ciro</code>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Hizmet</th>
+                    <th class="text-center">Toplam</th>
+                    <th class="text-center">Bekliyor</th>
+                    <th class="text-center">Onaylandı</th>
+                    <th class="text-center">Tamamlandı</th>
+                    <th class="text-center">Reddedildi</th>
+                    <th class="text-end">Gerçekleşen Ciro</th>
+                    <th class="text-end">Onaylı + Tamamlanan</th>
+                </tr>
+            </thead>
+            <tbody id="ciroTablo">
+                <tr><td colspan="8" class="text-center text-muted py-4">Yükleniyor...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Veteriner Filtreleme</h5>
+                <code class="small text-muted">GET /api/klinik/veterinerler</code>
+            </div>
+            <div class="card-body">
+                <div class="input-group mb-3">
+                    <input type="text" id="uzmanlikInput" class="form-control" placeholder="Uzmanlık ara (ör. Cerrahi, Küçük Hayvan, Dermatoloji)..." />
+                    <button type="button" id="btnVetAra" class="btn btn-success">Filtrele</button>
+                </div>
+                <div id="vetSonuc" class="small text-muted">Yükleniyor...</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Tarihe Göre Uygun Hekimler</h5>
+                <code class="small text-muted">GET /api/klinik/veterinerler/uygun</code>
+            </div>
+            <div class="card-body">
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <select id="raporHizmetSelect" class="form-select"></select>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="date" id="raporTarihInput" class="form-control"
+                               value="@DateTime.Today.AddDays(1).ToString("yyyy-MM-dd")" />
+                    </div>
+                    <div class="col-md-2">
+                        <button type="button" id="btnUygunSor" class="btn btn-success w-100">Sor</button>
+                    </div>
+                </div>
+                <div id="uygunSonuc" class="small text-muted">Hizmet ve tarih seçip "Sor" butonuna basın.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3">
+        <h6 class="mb-0">Kullanılabilir REST API Uçları</h6>
+    </div>
+    <div class="card-body small">
+        <ul class="mb-0">
+            <li><code>GET /api/klinik/hizmetler</code> – Aktif hizmetleri listeler (200)</li>
+            <li><code>GET /api/klinik/veterinerler?uzmanlik=...&amp;hizmetId=...</code> – Veterinerleri LINQ ile filtreler (200 / 400)</li>
+            <li><code>GET /api/klinik/veterinerler/{id}</code> – Tek veteriner detayı (200 / 404)</li>
+            <li><code>GET /api/klinik/veterinerler/uygun?hizmetId=...&amp;tarih=YYYY-AA-GG</code> – Uygun hekim ve boş saatler (200 / 400 / 404)</li>
+            <li><code>GET /api/klinik/hayvanlar/{evcilHayvanId}/asilar</code> – Hayvanın geçmiş ve yaklaşan aşıları (200 / 401 / 403 / 404)</li>
+            <li><code>GET /api/klinik/rapor/ciro</code> – Hizmet bazlı randevu sayısı ve ciro raporu (200 / 401 / 403)</li>
+            <li><code>GET /api/klinik/randevular/{id}</code> – Tek randevu DTO detayı (200 / 401 / 403 / 404)</li>
+            <li><code>POST /api/klinik/randevular</code> – Yeni randevu oluşturur (201 / 400 / 401 / 403 / 404 / 409)</li>
+        </ul>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const paraFormat = (sayi) => `${Number(sayi).toLocaleString("tr-TR", { maximumFractionDigits: 2 })} TL`;
+
+            function hucre(metin, sinif = "") {
+                const td = document.createElement("td");
+                if (sinif) td.className = sinif;
+                td.textContent = String(metin);
+                return td;
+            }
+
+            async function ciroYukle() {
+                const tbody = document.getElementById("ciroTablo");
+                try {
+                    const yanit = await fetch("/api/klinik/rapor/ciro");
+                    if (!yanit.ok) {
+                        tbody.textContent = "";
+                        const tr = document.createElement("tr");
+                        const td = hucre(`Rapor yüklenemedi (HTTP ${yanit.status}).`, "text-center text-danger py-3");
+                        td.colSpan = 8;
+                        tr.appendChild(td);
+                        tbody.appendChild(tr);
+                        return;
+                    }
+
+                    const veri = await yanit.json();
+                    document.getElementById("kpiToplam").textContent = veri.genelRandevuSayisi;
+                    document.getElementById("kpiGerceklesen").textContent = paraFormat(veri.genelGerceklesenCiro);
+                    document.getElementById("kpiPlanlanan").textContent = paraFormat(veri.genelOnayliVeTamamlananCiro);
+
+                    tbody.textContent = "";
+                    if (!veri.hizmetler || veri.hizmetler.length === 0) {
+                        const tr = document.createElement("tr");
+                        const td = hucre("Henüz hizmet kaydı bulunmuyor.", "text-center text-muted py-3");
+                        td.colSpan = 8;
+                        tr.appendChild(td);
+                        tbody.appendChild(tr);
+                        return;
+                    }
+                    for (const h of veri.hizmetler) {
+                        const tr = document.createElement("tr");
+                        tr.appendChild(hucre(h.hizmetAdi, "fw-semibold"));
+                        tr.appendChild(hucre(h.toplamRandevuSayisi, "text-center"));
+                        tr.appendChild(hucre(h.bekleyenSayisi, "text-center"));
+                        tr.appendChild(hucre(h.onaylananSayisi, "text-center"));
+                        tr.appendChild(hucre(h.tamamlananSayisi, "text-center"));
+                        tr.appendChild(hucre(h.reddedilenSayisi, "text-center"));
+                        tr.appendChild(hucre(paraFormat(h.gerceklesenCiro), "text-end fw-semibold text-success"));
+                        tr.appendChild(hucre(paraFormat(h.onayliVeTamamlananCiro), "text-end"));
+                        tbody.appendChild(tr);
+                    }
+                } catch {
+                    tbody.textContent = "";
+                    const tr = document.createElement("tr");
+                    const td = hucre("Bağlantı hatası: rapor alınamadı.", "text-center text-danger py-3");
+                    td.colSpan = 8;
+                    tr.appendChild(td);
+                    tbody.appendChild(tr);
+                }
+            }
+
+            async function hizmetSecenekleriYukle() {
+                const select = document.getElementById("raporHizmetSelect");
+                const yanit = await fetch("/api/klinik/hizmetler");
+                if (!yanit.ok) return;
+                const liste = await yanit.json();
+                select.textContent = "";
+                for (const h of liste) {
+                    const opt = document.createElement("option");
+                    opt.value = h.id;
+                    opt.textContent = `${h.ad} (${h.sureDakika} dk)`;
+                    select.appendChild(opt);
+                }
+            }
+
+            async function veterinerFiltrele() {
+                const uzmanlik = document.getElementById("uzmanlikInput").value.trim();
+                const kutu = document.getElementById("vetSonuc");
+                const url = uzmanlik
+                    ? `/api/klinik/veterinerler?uzmanlik=${encodeURIComponent(uzmanlik)}`
+                    : "/api/klinik/veterinerler";
+
+                const yanit = await fetch(url);
+                if (!yanit.ok) {
+                    kutu.textContent = `Hata: HTTP ${yanit.status}`;
+                    return;
+                }
+                const liste = await yanit.json();
+                kutu.textContent = "";
+
+                if (liste.length === 0) {
+                    kutu.textContent = "Eşleşen veteriner hekim bulunamadı.";
+                    return;
+                }
+
+                const ul = document.createElement("ul");
+                ul.className = "list-group list-group-flush";
+                for (const v of liste) {
+                    const li = document.createElement("li");
+                    li.className = "list-group-item px-0";
+
+                    const ad = document.createElement("div");
+                    ad.className = "fw-semibold text-dark";
+                    ad.textContent = `${v.adSoyad} – ${v.uzmanlikAlani}`;
+                    li.appendChild(ad);
+
+                    const hiz = document.createElement("div");
+                    hiz.className = "text-muted";
+                    hiz.textContent = `Hizmetler: ${v.hizmetler.join(", ") || "-"}`;
+                    li.appendChild(hiz);
+
+                    ul.appendChild(li);
+                }
+                kutu.appendChild(ul);
+            }
+
+            async function uygunHekimSor() {
+                const hizmetId = document.getElementById("raporHizmetSelect").value;
+                const tarih = document.getElementById("raporTarihInput").value;
+                const kutu = document.getElementById("uygunSonuc");
+                if (!hizmetId || !tarih) return;
+
+                const yanit = await fetch(`/api/klinik/veterinerler/uygun?hizmetId=${encodeURIComponent(hizmetId)}&tarih=${encodeURIComponent(tarih)}`);
+                if (!yanit.ok) {
+                    kutu.textContent = `Sorgu başarısız (HTTP ${yanit.status}).`;
+                    return;
+                }
+                const liste = await yanit.json();
+                kutu.textContent = "";
+
+                if (liste.length === 0) {
+                    kutu.textContent = "Seçilen gün ve hizmet için uygun hekim bulunamadı.";
+                    return;
+                }
+
+                for (const v of liste) {
+                    const div = document.createElement("div");
+                    div.className = "mb-2";
+
+                    const baslik = document.createElement("div");
+                    baslik.className = "fw-semibold text-dark";
+                    baslik.textContent = `${v.adSoyad} (${v.bosSaatler.length} boş saat)`;
+                    div.appendChild(baslik);
+
+                    const saatler = document.createElement("div");
+                    saatler.className = "text-muted";
+                    saatler.textContent = v.bosSaatler.join(", ");
+                    div.appendChild(saatler);
+
+                    kutu.appendChild(div);
+                }
+            }
+
+            document.getElementById("btnYenile").addEventListener("click", () => {
+                ciroYukle();
+                veterinerFiltrele();
+                uygunHekimSor();
+            });
+            document.getElementById("btnVetAra").addEventListener("click", veterinerFiltrele);
+            document.getElementById("uzmanlikInput").addEventListener("keydown", (e) => {
+                if (e.key === "Enter") veterinerFiltrele();
+            });
+            document.getElementById("btnUygunSor").addEventListener("click", uygunHekimSor);
+
+            ciroYukle();
+            veterinerFiltrele();
+            hizmetSecenekleriYukle().then(uygunHekimSor);
+        })();
+    </script>
+}
