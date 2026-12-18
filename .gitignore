@@ -33,5 +33,3 @@ TestResults/
 Thumbs.db
 .DS_Store
 
-# Sadece yerel sunum hazirligi icin (GitHub'a gonderilmez)
-_sunum-notlari/
